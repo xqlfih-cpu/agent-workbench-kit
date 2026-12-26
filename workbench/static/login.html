@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>登录 · 个人多 Agent 审批工作台</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="manifest" href="manifest.webmanifest?v=1.8.1">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=1.8.1">
+<link rel="apple-touch-icon" href="icon-192.png?v=1.8.1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:var(--background);color:var(--foreground);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .card{
+    width:100%;max-width:380px;background:var(--card);border:1px solid var(--border);
+    border-radius:16px;padding:28px;box-shadow:var(--shadow-card);display:flex;flex-direction:column;gap:20px;
+  }
+  .head{display:flex;flex-direction:column;gap:8px}
+  .brand{display:flex;align-items:center;gap:8px}
+  .logo{
+    width:28px;height:28px;border-radius:8px;background:var(--primary);color:var(--primary-foreground);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .brand-title{font-size:15px;font-weight:600}
+  .sub{font-size:13px;color:var(--muted-foreground);line-height:1.5}
+  .field{display:flex;flex-direction:column;gap:8px}
+  label{font-size:13px;font-weight:500}
+  input{
+    height:40px;width:100%;border-radius:8px;border:1px solid var(--input);background:var(--card);
+    color:var(--foreground);padding:0 12px;font-size:14px;outline:none;font-family:inherit;
+  }
+  input:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--ring)}
+  button{
+    height:40px;width:100%;border-radius:8px;border:none;background:var(--primary);color:var(--primary-foreground);
+    font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap;
+  }
+  button:disabled{opacity:.6;cursor:default}
+  .err{
+    display:none;padding:10px 12px;border-radius:8px;font-size:12px;
+    background:var(--destructive-soft);border:1px solid var(--destructive-border);color:var(--destructive-foreground);
+  }
+  .foot{font-size:11px;color:var(--muted-foreground);text-align:center}
+</style>
+</head>
+<body>
+  <form class="card" id="login-form">
+    <div class="head">
+      <div class="brand">
+        <div class="logo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <span class="brand-title">多 Agent 审批工作台</span>
+      </div>
+      <p class="sub">云端 agent-primary 单向审批回执门户（仅限管理员本人访问）。验证一次将保持 30 天登录态。</p>
+    </div>
+
+    <div class="err" id="err-box"></div>
+
+    <div class="field">
+      <label for="token-input">访问口令</label>
+      <input id="token-input" type="password" autocomplete="current-password" placeholder="输入工作台访问口令" required autofocus>
+    </div>
+
+    <button type="submit" id="submit-btn">进入工作台</button>
+    <p class="foot">State over Action · 严格只读真相源 · 单向回执签发</p>
+  </form>
+
+<script>
+(function () {
+  'use strict';
+  const form = document.getElementById('login-form');
+  const inp = document.getElementById('token-input');
+  const btn = document.getElementById('submit-btn');
+  const err = document.getElementById('err-box');
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    err.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = '验证中…';
+    try {
+      const res = await fetch('api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: inp.value.trim() })
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        err.textContent = data.error || '验证失败，请检查口令';
+        err.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = '进入工作台';
+        return;
+      }
+      window.location.reload();
+    } catch (_) {
+      err.textContent = '网络连接失败，请稍后重试';
+      err.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = '进入工作台';
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<!--
+  项目：个人多 Agent 协同与本地知识库 · 轻量审批工作台（方案 C 桌面端画布设计稿 v2.0）
+  域：桌面端 · 后台与工具型 Web（UI设计资产库 v2.0 · 方案 A 冷静工程风）
+  复用资产：F01 顶栏（含亮/暗切换） + P04 综合工作台 + P03 主从管理页 + P01 标准列表管理页
+  规范红线：0 hex/rgb/hsl 字面量、0 渐变、0 emoji、4px 刻度、每页单一主按钮、按钮/表头强制 whitespace-nowrap、详情头按钮绝对锁定
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人多 Agent 审批工作台 · 桌面端画布 v2.0</title>
+<link rel="stylesheet" href="../../UI设计资产库/00-tokens/tokens.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @import "tailwindcss";
+  @theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-brand: var(--brand);
+    --color-brand-soft: var(--brand-soft);
+    --color-brand-border: var(--brand-border);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-success-border: var(--success-border);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-warning-border: var(--warning-border);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-soft: var(--destructive-soft);
+    --color-destructive-border: var(--destructive-border);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
+    --color-info-border: var(--info-border);
+    --color-info-foreground: var(--info-foreground);
+    --color-border: var(--border);
+    --color-border-strong: var(--border-strong);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --shadow-card: var(--shadow-card);
+  }
+</style>
+</head>
+<body class="min-h-screen bg-background text-foreground antialiased">
+
+  <!-- F01 顶栏（v2.0：纯白/深石墨表面，与微冷灰画布形成清晰层次） -->
+  <header class="sticky top-0 z-20 flex h-14 items-center gap-6 border-b border-border bg-card px-6">
+    <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
+      <div class="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <span class="text-sm font-semibold tracking-tight">多 Agent 审批工作台</span>
+      <span class="rounded-md border border-brand-border bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand-foreground">v2.0</span>
+    </div>
+
+    <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap" aria-label="主导航">
+      <button type="button" data-tab="overview" class="nav-btn whitespace-nowrap rounded-md border border-brand-border bg-brand-soft px-3 py-1.5 text-sm font-medium text-brand-foreground">工作台总览</button>
+      <button type="button" data-tab="approvals" class="nav-btn whitespace-nowrap inline-flex items-center gap-2 rounded-md border border-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground">
+        <span>待批修改审查</span>
+        <span id="nav-pending-badge" class="inline-flex items-center rounded-full border border-warning-border bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning-foreground tabular-nums">2</span>
+      </button>
+      <button type="button" data-tab="board" class="nav-btn whitespace-nowrap rounded-md border border-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground">项目总控看板</button>
+      <button type="button" data-tab="audit" class="nav-btn whitespace-nowrap rounded-md border border-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground">审计与回滚</button>
+    </nav>
+
+    <div class="ml-auto flex items-center gap-2 shrink-0 whitespace-nowrap">
+      <select id="demo-state-select" aria-label="列表状态演示" class="h-9 rounded-md border border-input bg-card px-3 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <option value="normal">画布态：正常数据</option>
+        <option value="loading">画布态：加载中</option>
+        <option value="empty">画布态：空态</option>
+        <option value="error">画布态：同步异常</option>
+      </select>
+      <button type="button" id="theme-toggle-btn" class="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-border-strong bg-card px-3 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground" title="切换亮色 / 深色模式">
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <span id="theme-toggle-text">深色</span>
+      </button>
+      <button type="button" id="global-stop-btn" class="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md border border-border-strong bg-card px-3 text-xs font-medium hover:bg-accent hover:text-accent-foreground">
+        <span id="global-stop-dot" class="size-1.5 rounded-full bg-success"></span>
+        <span id="global-stop-text">急停：关闭</span>
+      </button>
+      <div class="flex size-8 items-center justify-center rounded-full border border-border bg-secondary text-xs font-semibold text-secondary-foreground" title="当前审批人：Owner">O</div>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-7xl p-6 space-y-6">
+
+    <!-- 全局反馈条 -->
+    <div id="toast-bar" class="hidden items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-card">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="toast-dot" class="size-1.5 shrink-0 rounded-full bg-success"></span>
+        <span id="toast-msg" class="truncate"></span>
+      </div>
+      <button type="button" id="toast-close" class="whitespace-nowrap shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground">关闭</button>
+    </div>
+
+    <!-- 视图 1：工作台总览 (P04 v2.0) -->
+    <section id="view-overview" class="space-y-6">
+      <header class="flex items-start justify-between gap-6">
+        <div class="flex-1 min-w-0 space-y-2">
+          <h1 class="text-xl font-semibold tracking-tight leading-none truncate">工作台总览</h1>
+          <p id="overview-summary" class="text-sm text-muted-foreground truncate">当前有 2 份知识库待批修改、2 个项目等待你验收确认，正式库 60 篇体检全通过。</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <select id="range-select" class="h-9 rounded-md border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <option value="7d">近 7 天</option>
+            <option value="30d">近 30 天</option>
+          </select>
+          <button type="button" id="btn-go-approvals" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">处理待批修改</button>
+        </div>
+      </header>
+
+      <!-- 4 枚成品级指标卡（含柔和语义状态徽标） -->
+      <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
+        <button type="button" data-jump="approvals" class="rounded-xl border border-border bg-card p-6 text-left shadow-card hover:border-border-strong transition-colors flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm text-muted-foreground">待批修改提案</span>
+            <span id="kpi-pending-pill" class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-foreground"><span class="size-1.5 rounded-full bg-warning"></span>待批</span>
+          </div>
+          <p id="kpi-pending" class="text-2xl font-semibold tracking-tight tabular-nums">2</p>
+          <p id="kpi-pending-delta" class="text-xs text-warning-foreground">覆写正式库前须人工确认</p>
+        </button>
+
+        <button type="button" data-jump="board" class="rounded-xl border border-border bg-card p-6 text-left shadow-card hover:border-border-strong transition-colors flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm text-muted-foreground">活跃开发并发</span>
+            <span class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-info-border bg-info-soft px-2 py-0.5 text-xs font-medium text-info-foreground"><span class="size-1.5 rounded-full bg-info"></span>守卫</span>
+          </div>
+          <p class="text-2xl font-semibold tracking-tight tabular-nums">1 / 1</p>
+          <div class="space-y-1.5">
+            <div class="h-1.5 w-full rounded-full bg-muted overflow-hidden"><div class="h-full w-full bg-brand rounded-full"></div></div>
+            <p class="text-xs text-muted-foreground">较上周持平 · multi_agent_kb 进行中</p>
+          </div>
+        </button>
+
+        <button type="button" data-jump="audit" class="rounded-xl border border-border bg-card p-6 text-left shadow-card hover:border-border-strong transition-colors flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm text-muted-foreground">正式库文档数</span>
+            <span class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2 py-0.5 text-xs font-medium text-success-foreground"><span class="size-1.5 rounded-full bg-success"></span>只读</span>
+          </div>
+          <p class="text-2xl font-semibold tracking-tight tabular-nums">60</p>
+          <p class="text-xs text-success-foreground">较上周 +13 · 121 文件体检零异常</p>
+        </button>
+
+        <button type="button" data-jump="audit" class="rounded-xl border border-border bg-card p-6 text-left shadow-card hover:border-border-strong transition-colors flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm text-muted-foreground">已核销审批回执</span>
+            <span class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2 py-0.5 text-xs font-medium text-success-foreground"><span class="size-1.5 rounded-full bg-success"></span>可回滚</span>
+          </div>
+          <p id="kpi-receipts" class="text-2xl font-semibold tracking-tight tabular-nums">7</p>
+          <p class="text-xs text-muted-foreground">较上周 +7 · 均保留无损旧版快照</p>
+        </button>
+      </section>
+
+      <!-- 下方 2:1 栅格 -->
+      <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="rounded-xl border border-border bg-card p-6 space-y-6 shadow-card lg:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 id="chart-title" class="text-sm font-medium">近 7 天知识库入库与审批核销趋势</h2>
+              <p class="text-xs text-muted-foreground mt-1">统计范围：新增定稿与旧文核销（单位：篇）</p>
+            </div>
+            <div class="flex items-center gap-4 text-xs text-muted-foreground">
+              <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-sm bg-chart-2"></span>新增入库</span>
+              <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-sm bg-chart-1"></span>审批核销</span>
+            </div>
+          </div>
+
+          <svg id="trend-svg" viewBox="0 0 580 190" class="h-48 w-full" role="img" aria-label="知识库近七天入库与核销双序列柱状图">
+            <g class="text-border">
+              <line x1="36" y1="30" x2="564" y2="30" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+              <line x1="36" y1="90" x2="564" y2="90" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+              <line x1="36" y1="150" x2="564" y2="150" stroke="currentColor" stroke-width="1"/>
+            </g>
+            <g class="text-muted-foreground" font-size="11" fill="currentColor" text-anchor="end">
+              <text x="28" y="34">12</text>
+              <text x="28" y="94">6</text>
+              <text x="28" y="154">0</text>
+            </g>
+            <g id="trend-bars"></g>
+            <g id="trend-labels" class="text-muted-foreground" font-size="11" text-anchor="middle" fill="currentColor"></g>
+          </svg>
+
+          <div class="border-t border-border pt-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-medium">多端同步与审批防线健康度</h3>
+              <span class="text-xs text-muted-foreground">State over Action · 唯一真相源</span>
+            </div>
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div class="rounded-lg border border-border bg-muted/50 p-4 space-y-2">
+                <dt class="text-xs text-muted-foreground">方案 A 通道（手机 agent-primary）</dt>
+                <dd class="flex items-center gap-1.5 text-sm font-medium">
+                  <span class="size-1.5 rounded-full bg-success"></span>在线 · 已核销 1 份回执
+                </dd>
+                <dd class="text-xs text-muted-foreground">单向拉取消费 · 防重放生效</dd>
+              </div>
+              <div class="rounded-lg border border-border bg-muted/50 p-4 space-y-2">
+                <dt class="text-xs text-muted-foreground">方案 C 通道（web-workbench）</dt>
+                <dd class="flex items-center gap-1.5 text-sm font-medium">
+                  <span class="size-1.5 rounded-full bg-brand"></span>v2.0 画布验收 · 契约对齐
+                </dd>
+                <dd class="text-xs text-muted-foreground">共用 APP-*.json Schema</dd>
+              </div>
+              <div class="rounded-lg border border-border bg-muted/50 p-4 space-y-2">
+                <dt class="text-xs text-muted-foreground">同步与云端隔离</dt>
+                <dd class="flex items-center gap-1.5 text-sm font-medium">
+                  <span class="size-1.5 rounded-full bg-success"></span>时钟偏差 0s · /data 27%
+                </dd>
+                <dd class="text-xs text-muted-foreground">仅 /data/agent-primary · isolated-peer 物理隔离</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-border bg-card shadow-card flex flex-col overflow-hidden">
+          <div class="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 class="text-sm font-medium">需人工决策与确认</h2>
+            <button type="button" data-jump="approvals" class="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-brand-foreground hover:bg-brand-soft">全部</button>
+          </div>
+          <ul id="overview-todo-list" class="divide-y divide-border flex-1"></ul>
+          <div class="border-t border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground flex items-center justify-between">
+            <span>最近核销：APP-20261209-150923</span>
+            <button type="button" data-jump="audit" class="whitespace-nowrap font-medium text-brand-foreground hover:underline">查看快照</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- 视图 2：待批修改审查 (P03 v2.0) -->
+    <section id="view-approvals" class="hidden space-y-6">
+      <header class="flex items-start justify-between gap-6">
+        <div class="flex-1 min-w-0 space-y-2">
+          <h1 class="text-xl font-semibold tracking-tight leading-none truncate">待批修改审查</h1>
+          <p class="text-sm text-muted-foreground truncate">左栏选择知识库旧文修改提案，右栏核对 Unified Diff 并签发标准审批回执（APP-*.json）。</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <button type="button" id="btn-export-batch-receipt" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md border border-border-strong bg-card px-4 text-sm font-medium hover:bg-accent hover:text-accent-foreground">预览批量回执</button>
+        </div>
+      </header>
+
+      <div id="approvals-state-box" class="hidden rounded-xl border border-border bg-card p-6 shadow-card"></div>
+
+      <div id="approvals-master-detail" class="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-card md:grid-cols-[320px_1fr]">
+        <div class="flex flex-col border-b border-border bg-muted/30 md:border-b-0 md:border-r">
+          <div class="border-b border-border bg-card p-4">
+            <input id="approval-search" type="text" placeholder="搜索 EDIT 编号或文档名" class="flex h-9 w-full rounded-md border border-input bg-card px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          </div>
+          <nav id="approval-list" class="max-h-[640px] space-y-1 overflow-y-auto p-2" aria-label="待批修改列表"></nav>
+        </div>
+
+        <div id="approval-detail" class="min-w-0 flex flex-col bg-card"></div>
+      </div>
+    </section>
+
+    <!-- 视图 3：项目总控看板 (P01 v2.0) -->
+    <section id="view-board" class="hidden space-y-6">
+      <header class="flex items-start justify-between gap-6">
+        <div class="flex-1 min-w-0 space-y-2">
+          <h1 class="text-xl font-semibold tracking-tight leading-none truncate">项目总控看板</h1>
+          <p class="text-sm text-muted-foreground truncate">数据源：_dispatch/dispatch_board.json（共 7 个项目，max_active_dev = 1，WAIT_USER_* 节点须良显式放行）。</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <button type="button" id="btn-board-sync-hint" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md border border-border-strong bg-card px-4 text-sm font-medium hover:bg-accent hover:text-accent-foreground">导出同步摘要</button>
+        </div>
+      </header>
+
+      <section class="rounded-xl border border-border bg-card p-4 shadow-card">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div class="space-y-2">
+            <label for="board-kw" class="text-sm font-medium leading-none">项目关键词</label>
+            <input id="board-kw" type="text" placeholder="名称 / 工单号 / 红线说明" class="flex h-9 w-full rounded-md border border-input bg-card px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          </div>
+          <div class="space-y-2">
+            <label for="board-status" class="text-sm font-medium leading-none">状态</label>
+            <select id="board-status" class="flex h-9 w-full rounded-md border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <option value="ALL">全部状态</option>
+              <option value="ACTIVE_DEV">ACTIVE_DEV（开发中）</option>
+              <option value="WAIT_USER_ACCEPTANCE">WAIT_USER_ACCEPTANCE（待人工验收）</option>
+              <option value="PAUSED">PAUSED（暂停/冻结）</option>
+            </select>
+          </div>
+          <div class="space-y-2">
+            <label for="board-prio" class="text-sm font-medium leading-none">优先级</label>
+            <select id="board-prio" class="flex h-9 w-full rounded-md border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <option value="ALL">全部优先级</option>
+              <option value="P0">P0 核心主线</option>
+              <option value="P1">P1 重要底座</option>
+              <option value="P2">P2 自动化托管</option>
+              <option value="P3">P3 已冻结留存</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-4 flex items-center justify-end gap-2">
+          <button type="button" id="board-reset" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md px-4 text-sm font-medium hover:bg-accent hover:text-accent-foreground">重置</button>
+        </div>
+      </section>
+
+      <section class="rounded-xl border border-border bg-card shadow-card overflow-hidden">
+        <div class="flex items-center justify-between gap-4 border-b border-border px-4 py-3">
+          <div class="text-sm text-muted-foreground">
+            匹配 <span id="board-count" class="font-medium text-foreground tabular-nums">7</span> 个项目 · 并发上限 <span class="font-medium text-foreground">1</span>
+          </div>
+          <span class="text-xs text-muted-foreground whitespace-nowrap">最近校准：2026-12-09</span>
+        </div>
+        <div id="board-table-wrap" class="overflow-x-auto">
+          <table class="w-full caption-bottom text-sm">
+            <thead>
+              <tr class="border-b border-border bg-muted/40">
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">优先级</th>
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">项目</th>
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">状态</th>
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">工单 / 责任 Agent</th>
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">下一步与红线</th>
+                <th class="h-10 px-4 text-right align-middle font-medium text-muted-foreground whitespace-nowrap">操作</th>
+              </tr>
+            </thead>
+            <tbody id="board-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- 视图 4：审计与回滚 (P01 v2.0) -->
+    <section id="view-audit" class="hidden space-y-6">
+      <header class="flex items-start justify-between gap-6">
+        <div class="flex-1 min-w-0 space-y-2">
+          <h1 class="text-xl font-semibold tracking-tight leading-none truncate">审批审计与一键回滚</h1>
+          <p class="text-sm text-muted-foreground truncate">数据源：KnowledgeBase/kb_audit.jsonl 与 _archived/*_旧版快照；任何旧文覆盖均支持无损还原。</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <button type="button" id="btn-run-audit-check" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">模拟执行体检</button>
+        </div>
+      </header>
+
+      <section class="rounded-xl border border-border bg-card shadow-card overflow-hidden">
+        <div class="flex items-center justify-between gap-4 border-b border-border px-4 py-3">
+          <div class="text-sm text-muted-foreground">
+            已核销旧文变更 <span id="audit-count" class="font-medium text-foreground tabular-nums">7</span> 条（均含原版 .md + .html 快照）
+          </div>
+          <span class="text-xs text-muted-foreground whitespace-nowrap">最新回执：APP-20261209-150923（agent-primary）</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full caption-bottom text-sm">
+            <thead>
+              <tr class="border-b border-border bg-muted/40">
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">提案编号</th>
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">目标文档</th>
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">审批通道 / 回执</th>
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">状态</th>
+                <th class="h-10 px-4 text-left align-middle font-medium text-muted-foreground whitespace-nowrap">生效时间</th>
+                <th class="h-10 px-4 text-right align-middle font-medium text-muted-foreground whitespace-nowrap">操作</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <footer class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4 text-xs text-muted-foreground">
+      <span>画布说明：基于 UI设计资产库 v2.0（方案 A 冷静工程风）；后端直接读写本地 JSON/Markdown 真相源，不另建数据库。</span>
+      <span>资产组合：F01 + P04 + P03 + P01 · 亮/暗模式双支持</span>
+    </footer>
+  </main>
+
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-30 items-center justify-center bg-foreground/25 p-4">
+    <div class="w-full max-w-lg rounded-xl border border-border bg-card p-6 space-y-4 shadow-card">
+      <div class="space-y-1">
+        <h2 id="modal-title" class="text-base font-medium">确认操作</h2>
+        <p id="modal-desc" class="text-sm text-muted-foreground"></p>
+      </div>
+      <pre id="modal-code" class="hidden max-h-64 overflow-auto rounded-lg border border-border bg-muted p-4 text-xs font-mono leading-relaxed"></pre>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" id="modal-cancel" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md border border-border-strong bg-card px-4 text-sm font-medium hover:bg-accent hover:text-accent-foreground">取消</button>
+        <button type="button" id="modal-confirm" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">确认执行</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  const state = {
+    activeTab: 'overview',
+    demoMode: 'normal',
+    globalStop: false,
+    dark: false,
+    range: '7d',
+    selectedEditId: 'EDIT-20261209-160001',
+    diffMode: 'unified',
+    pendingEdits: [
+      {
+        id: 'EDIT-20261209-160001', kbId: 'KB-07-001',
+        title: '个人多 Agent 协同与本地知识库架构_Wiki.md',
+        category: '07_主题Wiki',
+        reason: '示例提案：将方案 A→C 远程审批回执契约（APP-*.json）与 rollback-edit 回滚闭环补录进主题 Wiki v1.2',
+        createdAt: '2026-12-09 15:20:00',
+        diffSha256: 'a94c21e0f8b712d49a120fe391d0c884',
+        proposer: '决策脑 Agent',
+        diffLines: [
+          '--- 原文件',
+          '+++ 修改稿',
+          '@@ -42,6 +42,14 @@',
+          ' ## 三、门禁与物理无自批锁',
+          ' - 正式库 Windows 只读锁定，修改旧文必须走 propose-edit 生成 Diff。',
+          '- 当前仅支持本机终端交互式确认。',
+          '+ 支持双通道确认：本机真实 TTY（approve-edit / approve-edit-batch）与远程单向回执（agent-primary / web-workbench）。',
+          '+ 回执采用统一 Schema（APP-*.json），强校验 approved_by、channel 白名单、防重放与可选 diff_hashes。',
+          '+ 每次覆盖永久留存旧版 .md 与 .html 快照，支持 rollback-edit <EDIT-ID> 一键无损回滚。',
+          ' ',
+          ' ## 四、下一步演进',
+          '- 待规划手机端审批工作台。',
+          '+ 已升级 UI 资产库 v2.0（方案 A 冷静工程风），冻结 WP7 审批工作台画布。'
+        ]
+      },
+      {
+        id: 'EDIT-20261209-160008', kbId: 'KB-02-030',
+        title: '工业AI自进化系统Astar与选型全解.md',
+        category: '02_AI·Agent与VibeCoding',
+        reason: '示例提案：补充 Astar 负样本保留机制与本项目「结项复盘卡」字段映射对照表',
+        createdAt: '2026-12-09 15:21:10',
+        diffSha256: '5e18b7c42d90aa31f0c4128e7b119d02',
+        proposer: '决策脑 Agent',
+        diffLines: [
+          '--- 原文件',
+          '+++ 修改稿',
+          '@@ -118,4 +118,10 @@',
+          ' ### 对个人多 Agent 体系的启发',
+          ' - 复盘不仅记成功模板，更要显式保留失败负样本与触发边界。',
+          '+ 落地映射：每个项目结项前必须输出结项复盘卡（成功路径 / 失败负样本 / 不可复现原因 / 固化规则）。',
+          '+ 可复用规则经 kb_gatekeeper.py submit-new 入正式库，反哺下一轮 PRD 与代码审查。'
+        ]
+      }
+    ],
+    projects: [
+      { id: 'lieny_studio', priority: 'P0', status: 'WAIT_USER_ACCEPTANCE', name: 'Lieny Studio（出海交互叙事产品）', ticket: '外部冷启动验收', owner: 'dev_lieny_studio', nextAction: '跟踪 Creem 网站变更与改名收尾；完成 3 人真测与首批冷启动曝光', redLine: '拿到 3 人实测卡点或首位陌生付费前，零新功能开发', reviewDate: '2026-12-10' },
+      { id: 'multi_agent_kb', priority: 'P1', status: 'ACTIVE_DEV', name: '个人多 Agent 协同与本地知识库系统', ticket: 'M2-WP7 画布审查', owner: 'brain_dispatcher', nextAction: '冻结方案 C 审批工作台画布设计稿，补测知乎/小红书降级路径', redLine: '不碰 Lieny 代码；严禁读写 isolated-peer；旧文覆写须良审批', reviewDate: '2026-12-17' },
+      { id: 'microcapsule_analyzer', priority: 'P1', status: 'WAIT_USER_ACCEPTANCE', name: '示例项目 B（显微图像分析工具）（粒径分析）', ticket: '真图实测留存', owner: 'dev_microcapsule', nextAction: '用真实显微图跑通 .exe 留存结果；等待 @bnorthan 回复', redLine: '收到外部回复或真图卡点前零代码投入', reviewDate: '2026-12-17' },
+      { id: 'epd_weekly_push', priority: 'P2', status: 'PAUSED', name: '电子纸文献/新闻周度自动推送', ticket: '云端 cron 托管', owner: 'cron_wb_a', nextAction: '每周一自动运行并同步至本地，仅异常告警时介入', redLine: '12-17 前暂停手工改写发公众号/知乎', reviewDate: '2026-12-17' },
+      { id: 'epd_comment_mining', priority: 'P2', status: 'PAUSED', name: '评论掘金 / 终端信号监测', ticket: '云端 cron 托管', owner: 'cron_wb_a', nextAction: '保持云端自动运行与日志监控', redLine: '不主动扩展新采集需求', reviewDate: '2026-12-17' },
+      { id: 'fde_delivery', priority: 'P3', status: 'PAUSED', name: 'FDE 应聘交付（patent_agent v1.4）', ticket: '已冻结留存', owner: '—', nextAction: '招聘方一周未回复已冻结，成品资产与演示站封存留底', redLine: '无新面试触发前零投入', reviewDate: '2026-12-17' },
+      { id: 'frozen_monetization_lines', priority: 'P3', status: 'PAUSED', name: '已冻结变现/内容支线（淘宝/链动等）', ticket: '已挂起', owner: '—', nextAction: '待 P0 出外部真实信号后重估', redLine: '不新开文件、不改文案、不注册新店', reviewDate: '2026-12-17' }
+    ],
+    auditHistory: [
+      { id: 'EDIT-20261209-080348', kbId: 'KB-07-001', doc: '多Agent协同与本地知识库架构_Wiki.md', channel: 'agent-primary', receipt: 'APP-20261209-150923', time: '2026-12-09 15:11:36', rolledBack: false },
+      { id: 'EDIT-20261209-080346', kbId: 'KB-03-003', doc: 'AIPM作品集_VibeCoding实操ChatBI落地.md', channel: 'agent-primary', receipt: 'APP-20261209-150923', time: '2026-12-09 15:11:36', rolledBack: false },
+      { id: 'EDIT-20261209-080344', kbId: 'KB-02-025', doc: 'Higgs_Realtime_Duplex_全双工多模态模型.md', channel: 'agent-primary', receipt: 'APP-20261209-150923', time: '2026-12-09 15:11:36', rolledBack: false },
+      { id: 'EDIT-20261209-080343', kbId: 'KB-02-028', doc: '主流Agent框架选型对比_LangChain_LangGraph_DeepAgents_ADK.md', channel: 'agent-primary', receipt: 'APP-20261209-150923', time: '2026-12-09 15:11:36', rolledBack: false },
+      { id: 'EDIT-20261209-080341', kbId: 'KB-02-026', doc: 'Meshonal_验证优先的AI软件交付控制室.md', channel: 'agent-primary', receipt: 'APP-20261209-150923', time: '2026-12-09 15:11:36', rolledBack: false },
+      { id: 'EDIT-20261209-080340', kbId: 'KB-02-027', doc: 'Agent-Native与State_over_Action架构拆解.md', channel: 'agent-primary', receipt: 'APP-20261209-150923', time: '2026-12-09 15:11:36', rolledBack: false },
+      { id: 'EDIT-20261209-080338', kbId: 'KB-02-023', doc: 'Clade_第一性原理带血缘的知识树.md', channel: 'agent-primary', receipt: 'APP-20261209-150923', time: '2026-12-09 15:11:36', rolledBack: false }
+    ]
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function showToast(msg, isError) {
+    const bar = $('#toast-bar');
+    $('#toast-msg').textContent = msg;
+    $('#toast-dot').className = 'size-1.5 shrink-0 rounded-full ' + (isError ? 'bg-destructive' : 'bg-success');
+    bar.classList.remove('hidden'); bar.classList.add('flex');
+  }
+
+  function makeApprovalId() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return 'APP-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+  }
+
+  function buildReceipt(decision, edits, note) {
+    const diffHashes = {};
+    edits.forEach((e) => { diffHashes[e.id] = e.diffSha256.slice(0, 16); });
+    return { approval_id: makeApprovalId(), approved_by: 'owner', channel: 'web-workbench', approved_at: new Date().toISOString().slice(0, 19) + '+08:00', decision: decision, edit_ids: edits.map((e) => e.id), diff_hashes: diffHashes, note: note || '良通过桌面审批工作台确认' };
+  }
+
+  function diffStats(lines) {
+    let add = 0, del = 0;
+    lines.forEach((l) => {
+      if (l.startsWith('+') && !l.startsWith('+++')) add += 1;
+      else if (l.startsWith('-') && !l.startsWith('---')) del += 1;
+    });
+    return { add, del };
+  }
+
+  function switchTab(tab) {
+    state.activeTab = tab;
+    ['overview', 'approvals', 'board', 'audit'].forEach((t) => { $('#view-' + t).classList.toggle('hidden', t !== tab); });
+    $$('.nav-btn').forEach((btn) => {
+      const active = btn.dataset.tab === tab;
+      btn.className = 'nav-btn whitespace-nowrap inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium ' +
+        (active ? 'border-brand-border bg-brand-soft text-brand-foreground' : 'border-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground');
+    });
+    renderAll();
+  }
+
+  function renderOverview() {
+    const pendingCount = state.pendingEdits.length;
+    const waitAccept = state.projects.filter((p) => p.status === 'WAIT_USER_ACCEPTANCE').length;
+    $('#nav-pending-badge').textContent = String(pendingCount);
+    $('#kpi-pending').textContent = String(pendingCount);
+    $('#kpi-pending-delta').textContent = pendingCount > 0 ? '覆写正式库前须人工确认' : '当前待批已全部清零';
+    $('#kpi-pending-delta').className = 'text-xs ' + (pendingCount > 0 ? 'text-warning-foreground' : 'text-success-foreground');
+    $('#kpi-pending-pill').className = pendingCount > 0
+      ? 'inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-foreground'
+      : 'inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2 py-0.5 text-xs font-medium text-success-foreground';
+    $('#kpi-pending-pill').innerHTML = pendingCount > 0
+      ? '<span class="size-1.5 rounded-full bg-warning"></span>待批'
+      : '<span class="size-1.5 rounded-full bg-success"></span>清空';
+    $('#kpi-receipts').textContent = String(state.auditHistory.length);
+    $('#overview-summary').textContent = `当前有 ${pendingCount} 份知识库待批修改、${waitAccept} 个项目等待你验收确认，正式库 60 篇体检全通过。`;
+
+    const series = state.range === '7d'
+      ? [{ d: '12-03', add: 3, app: 0 }, { d: '12-04', add: 2, app: 1 }, { d: '12-05', add: 4, app: 0 }, { d: '12-06', add: 5, app: 2 }, { d: '12-07', add: 6, app: 1 }, { d: '12-08', add: 10, app: 0 }, { d: '12-09', add: 3, app: 7 }]
+      : [{ d: '第1周', add: 8, app: 2 }, { d: '第2周', add: 12, app: 3 }, { d: '第3周', add: 9, app: 1 }, { d: '第4周', add: 11, app: 4 }, { d: '本周前', add: 10, app: 2 }, { d: '昨日', add: 10, app: 0 }, { d: '今日', add: 3, app: 7 }];
+    $('#chart-title').textContent = (state.range === '7d' ? '近 7 天' : '近 30 天') + '知识库入库与审批核销趋势';
+    const maxV = 12;
+    $('#trend-bars').innerHTML = series.map((s, i) => {
+      const gx = 52 + i * 74;
+      const h1 = s.add ? Math.max(8, Math.round((s.add / maxV) * 120)) : 0;
+      const h2 = s.app ? Math.max(8, Math.round((s.app / maxV) * 120)) : 0;
+      const b1 = h1 ? `<rect x="${gx}" y="${150 - h1}" width="18" height="${h1}" rx="3" fill="var(--chart-2)"><title>${s.d} 新增 ${s.add}</title></rect><text x="${gx + 9}" y="${144 - h1}" font-size="10" text-anchor="middle" fill="var(--muted-foreground)">${s.add}</text>` : '';
+      const b2 = h2 ? `<rect x="${gx + 22}" y="${150 - h2}" width="18" height="${h2}" rx="3" fill="var(--chart-1)"><title>${s.d} 核销 ${s.app}</title></rect><text x="${gx + 31}" y="${144 - h2}" font-size="10" text-anchor="middle" fill="var(--muted-foreground)">${s.app}</text>` : '';
+      return b1 + b2;
+    }).join('');
+    $('#trend-labels').innerHTML = series.map((s, i) => `<text x="${72 + i * 74}" y="170">${s.d}</text>`).join('');
+
+    const todos = [];
+    state.pendingEdits.forEach((e) => {
+      const st = diffStats(e.diffLines);
+      todos.push({ level: 'warn', title: `${e.id} · ${e.title}`, sub: `待批修改（+${st.add} / -${st.del}）· ${e.reason.slice(0, 28)}`, action: () => { state.selectedEditId = e.id; switchTab('approvals'); } });
+    });
+    state.projects.filter((p) => p.status === 'WAIT_USER_ACCEPTANCE').forEach((p) => {
+      todos.push({ level: 'info', title: `${p.priority} · ${p.name}`, sub: `待人工验收 · 复盘日 ${p.reviewDate}`, action: () => switchTab('board') });
+    });
+    const ul = $('#overview-todo-list');
+    if (!todos.length) {
+      ul.innerHTML = '<li class="px-4 py-8 text-center text-sm text-muted-foreground">当前没有需要你审批或确认的事项。</li>';
+    } else {
+      ul.innerHTML = todos.map((t, idx) => `
+        <li>
+          <button type="button" data-todo-idx="${idx}" class="flex w-full items-start gap-2.5 px-4 py-3 text-left hover:bg-muted/40 transition-colors">
+            <span class="mt-1.5 size-1.5 shrink-0 rounded-full ${t.level === 'warn' ? 'bg-warning' : 'bg-brand'}"></span>
+            <div class="min-w-0 space-y-1 flex-1">
+              <p class="text-sm font-medium truncate">${esc(t.title)}</p>
+              <p class="text-xs text-muted-foreground truncate">${esc(t.sub)}</p>
+            </div>
+          </button>
+        </li>`).join('');
+      ul.querySelectorAll('button[data-todo-idx]').forEach((b) => b.addEventListener('click', () => todos[Number(b.dataset.todoIdx)].action()));
+    }
+  }
+
+  function renderApprovals() {
+    const stateBox = $('#approvals-state-box');
+    const mdWrap = $('#approvals-master-detail');
+
+    if (state.demoMode === 'loading') {
+      mdWrap.classList.add('hidden'); stateBox.classList.remove('hidden');
+      stateBox.innerHTML = `<div class="space-y-4"><div class="h-5 w-48 rounded-md bg-muted"></div><div class="grid grid-cols-1 gap-4 md:grid-cols-3"><div class="h-24 rounded-lg bg-muted"></div><div class="h-24 rounded-lg bg-muted md:col-span-2"></div></div><p class="text-xs text-muted-foreground">正在读取 KnowledgeBase/02_待批修改_人工审批/ 与云端回执队列…</p></div>`;
+      return;
+    }
+    if (state.demoMode === 'error') {
+      mdWrap.classList.add('hidden'); stateBox.classList.remove('hidden');
+      stateBox.innerHTML = `<div class="flex items-center justify-between gap-4"><div class="space-y-2 min-w-0 flex-1"><div class="flex items-center gap-2"><span class="size-2 rounded-full bg-destructive"></span><h2 class="text-sm font-medium">同步通道异常：未能读取待批修改目录</h2></div><p class="text-sm text-muted-foreground">正式库仍处于只读保护状态，零数据受损。</p></div><button type="button" id="btn-retry-normal" class="inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-md border border-border-strong bg-card px-4 text-sm font-medium hover:bg-accent">重试连接</button></div>`;
+      $('#btn-retry-normal').addEventListener('click', () => { state.demoMode = 'normal'; $('#demo-state-select').value = 'normal'; renderAll(); });
+      return;
+    }
+    if (state.demoMode === 'empty' || state.pendingEdits.length === 0) {
+      mdWrap.classList.add('hidden'); stateBox.classList.remove('hidden');
+      stateBox.innerHTML = `<div class="py-10 text-center space-y-2"><p class="text-sm font-medium">当前没有待批的旧文修改提案</p><p class="text-xs text-muted-foreground">02_待批修改_人工审批/ 滞留已清零。可在「审计与回滚」查看历史核销记录与旧版快照。</p><div class="pt-2"><button type="button" id="btn-empty-go-audit" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md border border-border-strong bg-card px-4 text-sm font-medium hover:bg-accent">查看审计与回滚</button></div></div>`;
+      $('#btn-empty-go-audit').addEventListener('click', () => switchTab('audit'));
+      return;
+    }
+
+    stateBox.classList.add('hidden');
+    mdWrap.classList.remove('hidden');
+
+    const kw = ($('#approval-search').value || '').trim().toLowerCase();
+    const filtered = state.pendingEdits.filter((e) => !kw || e.id.toLowerCase().includes(kw) || e.title.toLowerCase().includes(kw) || e.kbId.toLowerCase().includes(kw));
+    const nav = $('#approval-list');
+    if (!filtered.length) {
+      nav.innerHTML = '<div class="px-3 py-8 text-center text-xs text-muted-foreground">无匹配的待批提案</div>';
+    } else {
+      if (!filtered.some((e) => e.id === state.selectedEditId)) state.selectedEditId = filtered[0].id;
+      nav.innerHTML = filtered.map((e) => {
+        const selected = e.id === state.selectedEditId;
+        const st = diffStats(e.diffLines);
+        return `
+          <button type="button" data-edit-id="${esc(e.id)}" class="flex w-full flex-col gap-1 rounded-md border-l-2 px-3 py-2.5 text-left transition-colors ${selected ? 'border-brand bg-brand-soft text-foreground' : 'border-transparent hover:bg-accent'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-medium truncate">${esc(e.title)}</span>
+              <span class="size-1.5 shrink-0 rounded-full bg-warning"></span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span class="truncate font-mono">${esc(e.id)} · ${esc(e.kbId)}</span>
+              <span class="shrink-0 font-mono">+${st.add} -${st.del}</span>
+            </div>
+          </button>`;
+      }).join('');
+      nav.querySelectorAll('button[data-edit-id]').forEach((b) => b.addEventListener('click', () => { state.selectedEditId = b.dataset.editId; renderApprovals(); }));
+    }
+
+    const cur = state.pendingEdits.find((e) => e.id === state.selectedEditId);
+    const detail = $('#approval-detail');
+    if (!cur) { detail.innerHTML = '<div class="flex flex-1 items-center justify-center p-12 text-sm text-muted-foreground">从左侧选择一个待批修改提案查看 Diff</div>'; return; }
+
+    const st = diffStats(cur.diffLines);
+    const linesToShow = state.diffMode === 'changes' ? cur.diffLines.filter((l) => l.startsWith('@@') || l.startsWith('+') || l.startsWith('-')) : cur.diffLines;
+    const diffHtml = linesToShow.map((line, idx) => {
+      let cls = 'text-muted-foreground';
+      let mark = ' ';
+      if (line.startsWith('+') && !line.startsWith('+++')) { cls = 'diff-line-add font-medium'; mark = '+'; }
+      else if (line.startsWith('-') && !line.startsWith('---')) { cls = 'diff-line-del'; mark = '-'; }
+      else if (line.startsWith('@@')) { cls = 'bg-muted/60 text-foreground font-medium'; mark = '@'; }
+      return `<div class="flex items-stretch border-b border-border/50 last:border-b-0 font-mono text-xs ${cls}">
+        <span class="w-10 shrink-0 select-none border-r border-border/60 bg-muted/40 px-2 py-1 text-right text-muted-foreground tabular-nums">${idx + 1}</span>
+        <span class="w-6 shrink-0 select-none py-1 text-center font-semibold">${mark}</span>
+        <span class="flex-1 py-1 pr-3 whitespace-pre-wrap break-all">${esc(line)}</span>
+      </div>`;
+    }).join('');
+
+    const receiptPreview = JSON.stringify(buildReceipt('APPROVE', [cur]), null, 2);
+
+    detail.innerHTML = `
+      <div class="flex items-center justify-between gap-4 border-b border-border p-6 bg-card">
+        <div class="flex-1 min-w-0 space-y-1.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="text-lg font-semibold truncate">${esc(cur.title)}</h2>
+            <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-warning-border bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning-foreground">
+              <span class="size-1.5 rounded-full bg-warning"></span>待人工审批
+            </span>
+          </div>
+          <p class="text-xs text-muted-foreground truncate font-mono">${esc(cur.id)} · ${esc(cur.kbId)} · ${esc(cur.category)} · ${esc(cur.createdAt)}</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <button type="button" id="btn-reject-one" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md border border-border-strong bg-card px-4 text-sm font-medium hover:bg-accent hover:text-accent-foreground">驳回</button>
+          <button type="button" id="btn-approve-one" class="inline-flex h-9 whitespace-nowrap items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">批准并签发回执</button>
+        </div>
+      </div>
+
+      <div class="space-y-6 p-6 overflow-y-auto max-h-[580px]">
+        <div class="rounded-lg border border-border bg-muted/40 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-medium">提案元信息</h3>
+            <div class="flex items-center gap-2 text-xs font-mono">
+              <span class="rounded-full border border-success-border bg-success-soft px-2 py-0.5 text-success-foreground">+${st.add} 行</span>
+              <span class="rounded-full border border-destructive-border bg-destructive-soft px-2 py-0.5 text-destructive-foreground">-${st.del} 行</span>
+            </div>
+          </div>
+          <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="space-y-1 sm:col-span-2">
+              <dt class="text-xs text-muted-foreground">修改理由</dt>
+              <dd class="text-sm">${esc(cur.reason)}</dd>
+            </div>
+            <div class="space-y-1">
+              <dt class="text-xs text-muted-foreground">提交角色</dt>
+              <dd class="text-sm">${esc(cur.proposer)}</dd>
+            </div>
+            <div class="space-y-1">
+              <dt class="text-xs text-muted-foreground">Diff SHA256（防掉包核验）</dt>
+              <dd class="text-sm font-mono">${esc(cur.diffSha256.slice(0, 16))}…</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-medium">Unified Diff 改动审查</h3>
+            <div class="flex items-center gap-1 whitespace-nowrap">
+              <button type="button" data-diff-mode="unified" class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium ${state.diffMode === 'unified' ? 'border border-brand-border bg-brand-soft text-brand-foreground' : 'text-muted-foreground hover:bg-accent'}">完整上下文</button>
+              <button type="button" data-diff-mode="changes" class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium ${state.diffMode === 'changes' ? 'border border-brand-border bg-brand-soft text-brand-foreground' : 'text-muted-foreground hover:bg-accent'}">仅看增删行</button>
+            </div>
+          </div>
+          <div class="overflow-hidden rounded-lg border border-border bg-card">${diffHtml}</div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-medium">将签发的标准回执契约（兼容 kb_gatekeeper apply-approvals）</h3>
+            <span class="text-xs text-muted-foreground font-mono">_dispatch/approvals/web-workbench/</span>
+          </div>
+          <pre class="overflow-x-auto rounded-lg border border-border bg-muted/50 p-4 text-xs font-mono leading-relaxed">${esc(receiptPreview)}</pre>
+        </div>
+      </div>`;
+
+    detail.querySelectorAll('button[data-diff-mode]').forEach((b) => b.addEventListener('click', () => { state.diffMode = b.dataset.diffMode; renderApprovals(); }));
+    $('#btn-approve-one').addEventListener('click', () => {
+      const rec = buildReceipt('APPROVE', [cur], 'Owner 通过桌面端审批工作台批准');
+      state.pendingEdits = state.pendingEdits.filter((e) => e.id !== cur.id);
+      state.auditHistory.unshift({ id: cur.id, kbId: cur.kbId, doc: cur.title, channel: 'web-workbench', receipt: rec.approval_id, time: '刚刚（画布模拟）', rolledBack: false });
+      state.selectedEditId = state.pendingEdits[0] ? state.pendingEdits[0].id : '';
+      showToast(`已模拟签发回执 ${rec.approval_id}（APPROVE），${cur.id} 已移入「审计与回滚」并留存旧版快照。`, false);
+      renderAll();
+    });
+    $('#btn-reject-one').addEventListener('click', () => {
+      const rec = buildReceipt('REJECT', [cur], 'Owner 通过桌面端审批工作台驳回');
+      state.pendingEdits = state.pendingEdits.filter((e) => e.id !== cur.id);
+      state.selectedEditId = state.pendingEdits[0] ? state.pendingEdits[0].id : '';
+      showToast(`已模拟签发回执 ${rec.approval_id}（REJECT），${cur.id} 已驳回归档，正式库原样保留。`, false);
+      renderAll();
+    });
+  }
+
+  function renderBoard() {
+    const kw = ($('#board-kw').value || '').trim().toLowerCase();
+    const st = $('#board-status').value;
+    const pr = $('#board-prio').value;
+    const rows = state.projects.filter((p) => {
+      if (st !== 'ALL' && p.status !== st) return false;
+      if (pr !== 'ALL' && p.priority !== pr) return false;
+      if (kw && !(p.name + p.ticket + p.nextAction + p.redLine).toLowerCase().includes(kw)) return false;
+      return true;
+    });
+    $('#board-count').textContent = String(rows.length);
+
+    const statusBadge = (s) => {
+      if (s === 'ACTIVE_DEV') return '<span class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-info-border bg-info-soft px-2.5 py-0.5 text-xs font-medium text-info-foreground"><span class="size-1.5 rounded-full bg-info"></span>ACTIVE_DEV</span>';
+      if (s === 'WAIT_USER_ACCEPTANCE') return '<span class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-warning-border bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning-foreground"><span class="size-1.5 rounded-full bg-warning"></span>待人工验收</span>';
+      return '<span class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground"><span class="size-1.5 rounded-full bg-muted-foreground"></span>PAUSED</span>';
+    };
+
+    const tbody = $('#board-tbody');
+    if (state.demoMode === 'empty' || !rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-10 text-center text-sm text-muted-foreground">没有符合筛选条件的项目。</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map((p) => `
+      <tr class="border-b border-border transition-colors hover:bg-muted/40">
+        <td class="px-4 py-3 align-middle font-semibold whitespace-nowrap">${esc(p.priority)}</td>
+        <td class="px-4 py-3 align-middle min-w-[200px]">
+          <div class="font-medium">${esc(p.name)}</div>
+          <div class="text-xs text-muted-foreground">复盘日：${esc(p.reviewDate)}</div>
+        </td>
+        <td class="px-4 py-3 align-middle whitespace-nowrap">${statusBadge(p.status)}</td>
+        <td class="px-4 py-3 align-middle whitespace-nowrap">
+          <div>${esc(p.ticket)}</div>
+          <div class="text-xs text-muted-foreground">${esc(p.owner)}</div>
+        </td>
+        <td class="px-4 py-3 align-middle min-w-[260px] max-w-md">
+          <div class="text-xs">${esc(p.nextAction)}</div>
+          <div class="text-xs text-muted-foreground mt-1">红线：${esc(p.redLine)}</div>
+        </td>
+        <td class="px-4 py-3 align-middle text-right whitespace-nowrap">
+          <button type="button" data-proj-id="${esc(p.id)}" class="whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium text-brand-foreground hover:bg-brand-soft">详情</button>
+        </td>
+      </tr>`).join('');
+
+    tbody.querySelectorAll('button[data-proj-id]').forEach((b) => b.addEventListener('click', () => {
+      const p = state.projects.find((x) => x.id === b.dataset.projId);
+      openModal(p.name, `状态：${p.status} ｜ 责任：${p.owner} ｜ 红线：${p.redLine}`, JSON.stringify(p, null, 2), null);
+    }));
+  }
+
+  function renderAudit() {
+    $('#audit-count').textContent = String(state.auditHistory.length);
+    const tbody = $('#audit-tbody');
+    tbody.innerHTML = state.auditHistory.map((item) => `
+      <tr class="border-b border-border transition-colors hover:bg-muted/40">
+        <td class="px-4 py-3 align-middle font-mono text-xs whitespace-nowrap">${esc(item.id)}</td>
+        <td class="px-4 py-3 align-middle min-w-[220px]">
+          <div class="font-medium">${esc(item.doc)}</div>
+          <div class="text-xs text-muted-foreground">${esc(item.kbId)} · 快照已留存</div>
+        </td>
+        <td class="px-4 py-3 align-middle whitespace-nowrap">
+          <div class="text-xs font-mono">${esc(item.receipt)}</div>
+          <div class="text-xs text-muted-foreground">channel=${esc(item.channel)}</div>
+        </td>
+        <td class="px-4 py-3 align-middle whitespace-nowrap">
+          ${item.rolledBack
+            ? '<span class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground"><span class="size-1.5 rounded-full bg-muted-foreground"></span>已回滚</span>'
+            : '<span class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success-foreground"><span class="size-1.5 rounded-full bg-success"></span>已生效</span>'}
+        </td>
+        <td class="px-4 py-3 align-middle text-xs text-muted-foreground tabular-nums whitespace-nowrap">${esc(item.time)}</td>
+        <td class="px-4 py-3 align-middle text-right whitespace-nowrap">
+          <button type="button" data-rb-id="${esc(item.id)}" ${item.rolledBack ? 'disabled' : ''} class="whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium text-brand-foreground hover:bg-brand-soft disabled:text-muted-foreground disabled:opacity-40">
+            ${item.rolledBack ? '已还原' : '回滚快照'}
+          </button>
+        </td>
+      </tr>`).join('');
+
+    tbody.querySelectorAll('button[data-rb-id]').forEach((b) => b.addEventListener('click', () => {
+      const item = state.auditHistory.find((x) => x.id === b.dataset.rbId);
+      openModal(`确认回滚 ${item.id}？`, `将从 02_待批修改_人工审批/_archived/${item.id}_旧版快照/ 无损还原 ${item.doc}（含原版 HTML）并自动重建索引。`, `python <WORKSPACE_ROOT>\\KnowledgeBase\\tools\\kb_gatekeeper.py rollback-edit ${item.id}`, () => {
+        item.rolledBack = true;
+        showToast(`已模拟执行 rollback-edit ${item.id}，旧版 .md 与 .html 快照已无损还原。`, false);
+        renderAll();
+      });
+    }));
+  }
+
+  let modalOnConfirm = null;
+  function openModal(title, desc, code, onConfirm) {
+    $('#modal-title').textContent = title; $('#modal-desc').textContent = desc;
+    const pre = $('#modal-code');
+    if (code) { pre.textContent = code; pre.classList.remove('hidden'); }
+    else { pre.classList.add('hidden'); }
+    modalOnConfirm = onConfirm;
+    $('#modal-confirm').classList.toggle('hidden', !onConfirm);
+    const bd = $('#modal-backdrop'); bd.classList.remove('hidden'); bd.classList.add('flex');
+  }
+  function closeModal() {
+    const bd = $('#modal-backdrop'); bd.classList.add('hidden'); bd.classList.remove('flex');
+    modalOnConfirm = null;
+  }
+
+  function renderAll() { renderOverview(); renderApprovals(); renderBoard(); renderAudit(); }
+
+  $$('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  $$('[data-jump]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.jump)));
+  $('#btn-go-approvals').addEventListener('click', () => switchTab('approvals'));
+  $('#range-select').addEventListener('change', (e) => { state.range = e.target.value; renderOverview(); });
+  $('#demo-state-select').addEventListener('change', (e) => { state.demoMode = e.target.value; renderAll(); });
+  $('#approval-search').addEventListener('input', renderApprovals);
+  $('#board-kw').addEventListener('input', renderBoard);
+  $('#board-status').addEventListener('change', renderBoard);
+  $('#board-prio').addEventListener('change', renderBoard);
+  $('#board-reset').addEventListener('click', () => { $('#board-kw').value = ''; $('#board-status').value = 'ALL'; $('#board-prio').value = 'ALL'; renderBoard(); });
+  $('#toast-close').addEventListener('click', () => { $('#toast-bar').classList.add('hidden'); });
+  $('#modal-cancel').addEventListener('click', closeModal);
+  $('#modal-confirm').addEventListener('click', () => { const fn = modalOnConfirm; closeModal(); if (fn) fn(); });
+
+  $('#theme-toggle-btn').addEventListener('click', () => {
+    state.dark = !state.dark;
+    document.documentElement.classList.toggle('dark', state.dark);
+    $('#theme-toggle-text').textContent = state.dark ? '亮色' : '深色';
+  });
+
+  $('#global-stop-btn').addEventListener('click', () => {
+    state.globalStop = !state.globalStop;
+    $('#global-stop-dot').className = 'size-1.5 rounded-full ' + (state.globalStop ? 'bg-destructive' : 'bg-success');
+    $('#global-stop-text').textContent = state.globalStop ? '急停：已触发' : '急停：关闭';
+    showToast(state.globalStop ? '已模拟触发 global_stop=true：所有自动任务暂停，仅保留只读查阅。' : '已解除 global_stop：恢复正常调度。', state.globalStop);
+  });
+
+  $('#btn-export-batch-receipt').addEventListener('click', () => {
+    if (!state.pendingEdits.length) { showToast('当前没有待批修改提案可合并签发。', false); return; }
+    const rec = buildReceipt('APPROVE', state.pendingEdits, 'Owner 在桌面工作台批量确认全部待批提案');
+    openModal(`预览批量审批回执（共 ${state.pendingEdits.length} 条）`, '点击「确认执行」将模拟写入 _dispatch/approvals/web-workbench/' + rec.approval_id + '.json 并核销生效。', JSON.stringify(rec, null, 2), () => {
+      state.pendingEdits.forEach((e) => { state.auditHistory.unshift({ id: e.id, kbId: e.kbId, doc: e.title, channel: 'web-workbench', receipt: rec.approval_id, time: '刚刚（批量模拟）', rolledBack: false }); });
+      state.pendingEdits = []; state.selectedEditId = '';
+      showToast(`批量回执 ${rec.approval_id} 已模拟核销全部提案，旧版快照均已留存。`, false);
+      renderAll();
+    });
+  });
+
+  $('#btn-board-sync-hint').addEventListener('click', () => {
+    openModal('dispatch_board.json 状态摘要', '工作台后端零数据库，直接读写此 JSON 文件并经 sync.py 同步至云端 agent-primary。', JSON.stringify({ max_active_dev: 1, global_stop: state.globalStop, active: 'multi_agent_kb (M2-WP7)', wait_user_acceptance: 2 }, null, 2), null);
+  });
+
+  $('#btn-run-audit-check').addEventListener('click', () => {
+    showToast('体检完成：正式库 60 篇 .md / HTML 配对完整、kb_id 零重复、只读属性已锁定。', false);
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

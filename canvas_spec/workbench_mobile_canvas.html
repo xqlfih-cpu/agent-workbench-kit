@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<!--
+  项目：个人多 Agent 协同与本地知识库 · 轻量审批工作台（方案 C 移动端画布设计稿 v2.0）
+  域：移动端 · 手机 H5 / App WebView（零依赖单文件，离线双击 & 手机局域网直开）
+  复用资产：MF01 底栏 + MP01 列表（行高 80px 一屏 6 行） + MB01 顶栏（不挂底栏）
+  视觉基线：tokens-mobile.css v2.0（方案 A 冷静工程风：微冷灰画布 + 钴蓝焦点 + 4 套柔和状态色 + 深色模式切换）
+  规范红线：零外部依赖、0 hex/rgb/hsl 字面量、0 渐变、0 emoji、4px 刻度、内联 24x24 SVG
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>多 Agent 审批工作台 · 移动端画布 v2.0</title>
+<link rel="stylesheet" href="../../UI设计资产库/00-tokens/tokens-mobile.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--canvas);
+    color:var(--foreground);
+    -webkit-font-smoothing:antialiased;
+    display:flex;flex-direction:column;align-items:center;
+    padding:20px 16px;
+  }
+  .shell-caption{
+    width:100%;max-width:400px;
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:12px;font-size:12px;color:var(--muted-foreground);
+  }
+  .theme-pill{
+    height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--border-strong);
+    background:var(--card);color:var(--foreground);font-size:11px;font-weight:500;cursor:pointer;font-family:inherit;
+  }
+  .shell{
+    width:100%;max-width:400px;height:740px;max-height:calc(100vh - 72px);
+    background:var(--canvas);border:1px solid var(--border);border-radius:16px;
+    overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-card);
+  }
+  @media (max-width:480px){
+    body{padding:0;background:var(--canvas)}
+    .shell-caption{display:none}
+    .shell{max-width:none;height:100vh;height:100dvh;max-height:none;border:none;border-radius:0;box-shadow:none}
+  }
+  .bar{
+    flex:0 0 var(--bar-top);height:var(--bar-top);
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 16px;border-bottom:1px solid var(--border);background:var(--card);
+  }
+  .bar .title-left{font-size:16px;font-weight:600;line-height:1.2}
+  .bar .mid{text-align:center;min-width:0;flex:1;padding:0 8px}
+  .bar .mid .t{font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar .mid .sub{font-size:10px;color:var(--muted-foreground);margin-top:4px;line-height:1}
+  .bar .mid .sub.is-brand{color:var(--brand-foreground)}
+  .iconbtn{
+    width:32px;height:32px;flex:0 0 32px;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--muted-foreground);background:none;border:none;cursor:pointer;border-radius:8px;
+  }
+  .iconbtn:active{background:var(--muted)}
+  .spacer{width:32px;height:32px;flex:0 0 32px}
+  .app-main{flex:1;overflow-y:auto;min-height:0;background:var(--canvas)}
+  .is-hidden{display:none !important}
+  .notice{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:12px 16px;background:var(--brand-soft);border-bottom:1px solid var(--brand-border);
+    font-size:12px;color:var(--brand-foreground);line-height:1.5;
+  }
+  .notice button{
+    background:none;border:none;color:var(--brand-foreground);font-size:12px;font-weight:600;
+    cursor:pointer;flex:0 0 auto;min-height:32px;padding:0 4px;font-family:inherit;white-space:nowrap;
+  }
+  .summary-strip{
+    padding:12px 16px;border-bottom:1px solid var(--border);
+    font-size:12px;color:var(--muted-foreground);background:var(--muted);
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .row{
+    display:flex;align-items:center;gap:12px;
+    padding:16px;border-bottom:1px solid var(--border);
+    background:var(--card);cursor:pointer;min-height:80px;
+  }
+  .row:active{background:var(--muted)}
+  .avatar{
+    width:44px;height:44px;flex:0 0 44px;border-radius:999px;
+    background:var(--brand-soft);color:var(--brand-foreground);border:1px solid var(--brand-border);
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;
+  }
+  .who{flex:1;min-width:0}
+  .who .n{font-size:14px;font-weight:600;line-height:1.3;display:flex;align-items:center;gap:8px}
+  .who .n-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tag{font-size:10px;font-weight:500;color:var(--muted-foreground);border:1px solid var(--border);border-radius:4px;padding:2px 4px;flex:0 0 auto;white-space:nowrap}
+  .who .m{font-size:12px;color:var(--muted-foreground);margin-top:4px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{
+    font-size:10px;font-weight:600;line-height:1;white-space:nowrap;
+    color:var(--warning-foreground);background:var(--warning-soft);border:1px solid var(--warning-border);
+    border-radius:999px;padding:4px 8px;flex:0 0 auto;
+  }
+  .empty{padding:48px 24px;text-align:center}
+  .empty .ic{width:44px;height:44px;border-radius:999px;background:var(--success-soft);border:1px solid var(--success-border);display:flex;align-items:center;justify-content:center;color:var(--success-foreground);margin:0 auto 12px}
+  .empty .h{font-size:14px;font-weight:600}
+  .empty .d{font-size:12px;color:var(--muted-foreground);margin-top:8px;line-height:1.6}
+  .empty .lnk{
+    display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;
+    min-height:var(--tap-min);padding:0 16px;margin-top:16px;
+    font-size:13px;font-weight:600;color:var(--brand-foreground);
+    background:var(--brand-soft);border:1px solid var(--brand-border);border-radius:var(--radius);
+    cursor:pointer;font-family:inherit;
+  }
+  .detail-body{padding:16px;display:flex;flex-direction:column;gap:16px}
+  .meta-card{border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--card);box-shadow:var(--shadow-card)}
+  .meta-row{display:flex;flex-direction:column;gap:4px}
+  .meta-k{font-size:11px;color:var(--muted-foreground)}
+  .meta-v{font-size:13px;color:var(--foreground);line-height:1.5;word-break:break-all}
+  .meta-v.mono{font-family:Consolas,Menlo,monospace;font-size:12px}
+  .sec-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600}
+  .sec-sub{font-size:11px;font-weight:400;color:var(--muted-foreground)}
+  .diff-box{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--card);box-shadow:var(--shadow-card)}
+  .diff-line{display:flex;font-family:Consolas,Menlo,monospace;font-size:11px;line-height:1.6;border-bottom:1px solid var(--border);color:var(--muted-foreground)}
+  .diff-line:last-child{border-bottom:none}
+  .diff-no{width:32px;flex:0 0 32px;padding:4px 6px;text-align:right;background:var(--muted);border-right:1px solid var(--border);color:var(--muted-foreground)}
+  .diff-tx{flex:1;padding:4px 10px;white-space:pre-wrap;word-break:break-all}
+  .diff-line.is-add{background:var(--diff-add-bg);color:var(--diff-add-fg);font-weight:600}
+  .diff-line.is-del{background:var(--diff-del-bg);color:var(--diff-del-fg)}
+  .diff-line.is-hunk{background:var(--muted);color:var(--foreground);font-weight:600}
+  .receipt-toggle{
+    width:100%;min-height:var(--tap-min);padding:0 16px;
+    display:flex;align-items:center;justify-content:space-between;
+    border:1px solid var(--border);border-radius:var(--radius);
+    background:var(--card);color:var(--foreground);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;
+  }
+  .receipt-pre{border:1px solid var(--border);border-radius:var(--radius);background:var(--muted);padding:12px;font-family:Consolas,Menlo,monospace;font-size:11px;line-height:1.5;overflow-x:auto;color:var(--foreground)}
+  .action-bar{flex:0 0 auto;display:flex;gap:12px;padding:12px 16px calc(12px + var(--safe-bottom));border-top:1px solid var(--border);background:var(--card)}
+  .btn{flex:1;min-height:var(--tap-min);border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+  .btn-outline{background:var(--card);color:var(--foreground);border:1px solid var(--border-strong)}
+  .btn-primary{background:var(--primary);color:var(--primary-foreground);border:1px solid var(--primary)}
+  .card-list{padding:16px;display:flex;flex-direction:column;gap:12px}
+  .p-card{border:1px solid var(--border);border-radius:var(--radius);padding:16px;background:var(--card);box-shadow:var(--shadow-card);display:flex;flex-direction:column;gap:8px}
+  .p-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .p-title{font-size:14px;font-weight:600;line-height:1.3}
+  .status-pill{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;white-space:nowrap;font-size:11px;font-weight:500;border:1px solid var(--border);border-radius:999px;padding:4px 8px;background:var(--secondary);color:var(--muted-foreground)}
+  .status-pill.is-ok{background:var(--success-soft);border-color:var(--success-border);color:var(--success-foreground)}
+  .status-pill.is-warn{background:var(--warning-soft);border-color:var(--warning-border);color:var(--warning-foreground)}
+  .status-pill.is-info{background:var(--info-soft);border-color:var(--info-border);color:var(--info-foreground)}
+  .dot{width:6px;height:6px;border-radius:999px;background:var(--disabled)}
+  .dot.is-ok{background:var(--success)}
+  .dot.is-warn{background:var(--warning)}
+  .dot.is-info{background:var(--info)}
+  .p-desc{font-size:12px;color:var(--muted-foreground);line-height:1.5}
+  .p-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--muted-foreground)}
+  .rb-btn{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--brand-border);background:var(--brand-soft);color:var(--brand-foreground);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .rb-btn:disabled{background:var(--muted);border-color:var(--border);color:var(--disabled);cursor:default}
+  .tabbar{flex:0 0 auto;display:flex;height:calc(var(--bar-tab) + var(--safe-bottom));padding-bottom:var(--safe-bottom);border-top:1px solid var(--border);background:var(--card)}
+  .tab{flex:1;min-height:var(--tap-min);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10px;color:var(--disabled);font-weight:400;background:none;border:none;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .tab.is-active{color:var(--brand);font-weight:600}
+  .tab svg{display:block}
+</style>
+</head>
+<body>
+
+<div class="shell-caption">
+  <span>移动端画布 v2.0（方案 A · 零依赖）</span>
+  <button type="button" class="theme-pill" id="m-theme-toggle">切深色</button>
+</div>
+
+<div class="shell" id="app-shell">
+  <div id="root-stage" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <header class="bar">
+      <div class="title-left" id="root-title">待审批</div>
+      <button type="button" class="iconbtn" id="root-action" aria-label="批量批准全部待批提案" title="批量批准全部">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+      </button>
+    </header>
+
+    <div id="mobile-notice" class="notice is-hidden">
+      <span id="mobile-notice-text"></span>
+      <button type="button" id="mobile-notice-close">知道了</button>
+    </div>
+
+    <main class="app-main" id="root-main"></main>
+
+    <nav class="tabbar" aria-label="底部导航">
+      <button type="button" class="tab is-active" data-mtab="approvals">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
+        <span id="mtab-approvals-label">待审批</span>
+      </button>
+      <button type="button" class="tab" data-mtab="board">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>看板</span>
+      </button>
+      <button type="button" class="tab" data-mtab="rollback">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        <span>回滚</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="detail-stage" class="is-hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <header class="bar">
+      <button type="button" class="iconbtn" id="detail-back" aria-label="返回待审批列表">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="mid">
+        <div class="t" id="detail-title">修改详情</div>
+        <div class="sub is-brand" id="detail-sub">AI 提案 · 需人工确认后生效</div>
+      </div>
+      <div class="spacer"></div>
+    </header>
+
+    <main class="app-main" id="detail-main"></main>
+
+    <div class="action-bar">
+      <button type="button" class="btn btn-outline" id="m-btn-reject">驳回</button>
+      <button type="button" class="btn btn-primary" id="m-btn-approve">批准并签发</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const state = {
+    tab: 'approvals',
+    detailId: null,
+    showReceiptJson: false,
+    dark: false,
+    pending: [
+      {
+        id: 'EDIT-20261209-160001', kbId: 'KB-07-001', shortIcon: 'Wiki',
+        title: '多Agent协同与本地知识库架构_Wiki.md',
+        reason: '补录方案 A→C 远程审批回执契约（APP-*.json）与 rollback-edit 无损回滚闭环',
+        diffSha256: 'a94c21e0f8b712d4',
+        diffLines: [
+          '@@ -42,6 +42,14 @@',
+          ' ## 三、门禁与物理无自批锁',
+          '- 当前仅支持本机终端交互式确认。',
+          '+ 支持双通道确认：本机真实 TTY 与远程单向回执（agent-primary / web-workbench）。',
+          '+ 每次覆盖永久留存旧版 .md 与 .html 快照，支持 rollback-edit 一键回滚。'
+        ]
+      },
+      {
+        id: 'EDIT-20261209-160008', kbId: 'KB-02-030', shortIcon: 'AI',
+        title: '工业AI自进化系统Astar与选型全解.md',
+        reason: '补充 Astar 负样本保留机制与结项复盘卡字段映射对照',
+        diffSha256: '5e18b7c42d90aa31',
+        diffLines: [
+          '@@ -118,4 +118,10 @@',
+          ' ### 对个人多 Agent 体系的启发',
+          '+ 结项前必须输出结项复盘卡（成功路径 / 失败负样本 / 固化规则）。',
+          '+ 可复用规则经 submit-new 入正式库，反哺下一轮审查。'
+        ]
+      }
+    ],
+    projects: [
+      { prio: 'P0', name: '示例项目 A（出海交互产品）', status: 'WAIT_USER_ACCEPTANCE', label: '待人工验收', desc: '支付收尾 + 种子用户真测；拿到首单部信号前零新功能开发', rev: '12-10' },
+      { prio: 'P1', name: '个人多 Agent 与本地知识库', status: 'ACTIVE_DEV', label: '开发中', desc: 'M2-WP7：审查冻结方案 C 审批工作台画布设计稿', rev: '12-17' },
+      { prio: 'P1', name: '示例项目 B（显微图像分析工具）', status: 'WAIT_USER_ACCEPTANCE', label: '待人工验收', desc: '等待真实测试样本留存与性能基准回归han 回复', rev: '12-17' },
+      { prio: 'P2', name: '电子纸文献/新闻周度推送', status: 'PAUSED', label: '云端托管', desc: '每周一自动运行并同步至本地，仅异常告警时介入', rev: '12-17' }
+    ],
+    history: [
+      { id: 'EDIT-20261209-080348', doc: '多Agent协同与本地知识库架构_Wiki.md', receipt: 'APP-20261209-150923', channel: 'agent-primary', time: '15:11', rolledBack: false },
+      { id: 'EDIT-20261209-080340', doc: 'Agent-Native与State_over_Action架构拆解.md', receipt: 'APP-20261209-150923', channel: 'agent-primary', time: '15:11', rolledBack: false },
+      { id: 'EDIT-20261209-080341', doc: 'Meshonal_验证优先的AI软件交付控制室.md', receipt: 'APP-20261209-150923', channel: 'agent-primary', time: '15:11', rolledBack: false },
+      { id: 'EDIT-20261209-080338', doc: 'Clade_第一性原理带血缘的知识树.md', receipt: 'APP-20261209-150923', channel: 'agent-primary', time: '15:11', rolledBack: false }
+    ]
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  function makeAppId() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return 'APP-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  }
+
+  function makeReceipt(decision, items) {
+    const hashes = {};
+    items.forEach((it) => { hashes[it.id] = it.diffSha256; });
+    return { approval_id: makeAppId(), approved_by: 'owner', channel: 'web-workbench', approved_at: new Date().toISOString().slice(0, 19) + '+08:00', decision: decision, edit_ids: items.map((it) => it.id), diff_hashes: hashes, note: '良通过移动端工作台确认' };
+  }
+
+  function notify(msg) { $('#mobile-notice-text').textContent = msg; $('#mobile-notice').classList.remove('is-hidden'); }
+
+  function renderRoot() {
+    const main = $('#root-main');
+    const title = $('#root-title');
+    const act = $('#root-action');
+
+    $('#mtab-approvals-label').textContent = state.pending.length ? `待审批 (${state.pending.length})` : '待审批';
+    $$('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset.mtab === state.tab));
+
+    if (state.tab === 'approvals') {
+      title.textContent = '待审批';
+      act.classList.toggle('is-hidden', state.pending.length === 0);
+      if (!state.pending.length) {
+        main.innerHTML = `<div class="empty"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div><div class="h">当前没有待批修改</div><div class="d">正式库 60 篇只读锁定无异常。已核销变更可在「回滚」中随时还原旧版快照。</div><button type="button" class="lnk" id="go-rb-empty">查看回滚快照</button></div>`;
+        $('#go-rb-empty').addEventListener('click', () => { state.tab = 'rollback'; renderRoot(); });
+        return;
+      }
+      main.innerHTML = `<div class="summary-strip"><span>待人工审批 ${state.pending.length} 条 · 正式库 60 篇只读</span><span>点击进入审查</span></div>` +
+        state.pending.map((it) => `<div class="row" data-open-id="${esc(it.id)}" role="button" tabindex="0"><div class="avatar">${esc(it.shortIcon)}</div><div class="who"><div class="n"><span class="n-text">${esc(it.title)}</span><span class="tag">${esc(it.kbId)}</span></div><div class="m">${esc(it.reason)}</div></div><div class="badge">待批</div></div>`).join('');
+      main.querySelectorAll('[data-open-id]').forEach((el) => el.addEventListener('click', () => openDetail(el.dataset.openId)));
+    } else if (state.tab === 'board') {
+      title.textContent = '项目看板';
+      act.classList.add('is-hidden');
+      main.innerHTML = `<div class="summary-strip"><span>活跃开发 1 / 1 · 急停关闭</span><span>dispatch_board.json</span></div><div class="card-list">` +
+        state.projects.map((p) => {
+          const cls = p.status === 'ACTIVE_DEV' ? 'is-info' : (p.status === 'WAIT_USER_ACCEPTANCE' ? 'is-warn' : '');
+          return `<div class="p-card"><div class="p-head"><div class="p-title">${esc(p.prio)} · ${esc(p.name)}</div><span class="status-pill ${cls}"><span class="dot ${cls}"></span>${esc(p.label)}</span></div><div class="p-desc">${esc(p.desc)}</div><div class="p-foot"><span>状态：${esc(p.status)}</span><span>复盘日 ${esc(p.rev)}</span></div></div>`;
+        }).join('') + `</div>`;
+    } else {
+      title.textContent = '快照回滚';
+      act.classList.add('is-hidden');
+      main.innerHTML = `<div class="summary-strip"><span>已留存旧版快照 ${state.history.length} 条</span><span>rollback-edit 无损还原</span></div><div class="card-list">` +
+        state.history.map((h) => `<div class="p-card"><div class="p-head"><div class="p-title">${esc(h.doc)}</div><span class="status-pill ${h.rolledBack ? '' : 'is-ok'}"><span class="dot ${h.rolledBack ? '' : 'is-ok'}"></span>${h.rolledBack ? '已回滚' : '已生效'}</span></div><div class="p-desc">${esc(h.id)} · ${esc(h.receipt)}（${esc(h.channel)}）</div><div class="p-foot"><span>生效时间 ${esc(h.time)}</span><button type="button" class="rb-btn" data-mrb="${esc(h.id)}" ${h.rolledBack ? 'disabled' : ''}>${h.rolledBack ? '已还原' : '一键回滚'}</button></div></div>`).join('') + `</div>`;
+      main.querySelectorAll('[data-mrb]').forEach((btn) => btn.addEventListener('click', () => {
+        const h = state.history.find((x) => x.id === btn.dataset.mrb);
+        h.rolledBack = true;
+        notify(`已模拟回滚 ${h.id}，旧版 .md 与 .html 快照已无损还原。`);
+        renderRoot();
+      }));
+    }
+  }
+
+  function openDetail(id) {
+    state.detailId = id; state.showReceiptJson = false;
+    $('#root-stage').classList.add('is-hidden'); $('#detail-stage').classList.remove('is-hidden');
+    renderDetail();
+  }
+  function closeDetail() {
+    state.detailId = null;
+    $('#detail-stage').classList.add('is-hidden'); $('#root-stage').classList.remove('is-hidden');
+    renderRoot();
+  }
+
+  function renderDetail() {
+    const it = state.pending.find((x) => x.id === state.detailId);
+    if (!it) { closeDetail(); return; }
+    $('#detail-title').textContent = it.id;
+    $('#detail-sub').textContent = `AI 修改提案 · ${it.kbId} · 需人工确认`;
+    const receiptStr = JSON.stringify(makeReceipt('APPROVE', [it]), null, 2);
+    const diffHtml = it.diffLines.map((l, idx) => {
+      let cls = '';
+      if (l.startsWith('+')) cls = 'is-add';
+      else if (l.startsWith('-')) cls = 'is-del';
+      else if (l.startsWith('@@')) cls = 'is-hunk';
+      return `<div class="diff-line ${cls}"><span class="diff-no">${idx + 1}</span><span class="diff-tx">${esc(l)}</span></div>`;
+    }).join('');
+
+    $('#detail-main').innerHTML = `<div class="detail-body"><div class="meta-card"><div class="meta-row"><div class="meta-k">目标文档</div><div class="meta-v">${esc(it.title)}</div></div><div class="meta-row"><div class="meta-k">修改理由</div><div class="meta-v">${esc(it.reason)}</div></div><div class="meta-row"><div class="meta-k">Diff SHA256（防掉包核验）</div><div class="meta-v mono">${esc(it.diffSha256)}</div></div></div><div class="sec-head"><span>改动 Diff</span><span class="sec-sub">覆盖前自动保留旧版快照</span></div><div class="diff-box">${diffHtml}</div><button type="button" class="receipt-toggle" id="toggle-receipt"><span>查看将签发的 APP-*.json 回执契约</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${state.showReceiptJson ? 'M18 15l-6-6-6 6' : 'M6 9l6 6 6-6'}"/></svg></button>${state.showReceiptJson ? `<pre class="receipt-pre">${esc(receiptStr)}</pre>` : ''}</div>`;
+    $('#toggle-receipt').addEventListener('click', () => { state.showReceiptJson = !state.showReceiptJson; renderDetail(); });
+  }
+
+  function decideCurrent(decision) {
+    const it = state.pending.find((x) => x.id === state.detailId);
+    if (!it) return;
+    const rec = makeReceipt(decision, [it]);
+    state.pending = state.pending.filter((x) => x.id !== it.id);
+    if (decision === 'APPROVE') state.history.unshift({ id: it.id, doc: it.title, receipt: rec.approval_id, channel: 'web-workbench', time: '刚刚', rolledBack: false });
+    closeDetail();
+    notify(decision === 'APPROVE' ? `已签发 ${rec.approval_id}（APPROVE），${it.id} 已生效并留存旧版快照。` : `已签发 ${rec.approval_id}（REJECT），${it.id} 已驳回，正式库未改动。`);
+  }
+
+  $$('.tab').forEach((btn) => btn.addEventListener('click', () => { state.tab = btn.dataset.mtab; renderRoot(); }));
+  $('#detail-back').addEventListener('click', closeDetail);
+  $('#m-btn-approve').addEventListener('click', () => decideCurrent('APPROVE'));
+  $('#m-btn-reject').addEventListener('click', () => decideCurrent('REJECT'));
+  $('#mobile-notice-close').addEventListener('click', () => $('#mobile-notice').classList.add('is-hidden'));
+  $('#m-theme-toggle').addEventListener('click', () => {
+    state.dark = !state.dark;
+    document.documentElement.classList.toggle('dark', state.dark);
+    $('#m-theme-toggle').textContent = state.dark ? '切亮色' : '切深色';
+  });
+  $('#root-action').addEventListener('click', () => {
+    if (!state.pending.length) return;
+    const rec = makeReceipt('APPROVE', state.pending);
+    const n = state.pending.length;
+    state.pending.forEach((it) => state.history.unshift({ id: it.id, doc: it.title, receipt: rec.approval_id, channel: 'web-workbench', time: '刚刚', rolledBack: false }));
+    state.pending = [];
+    renderRoot();
+    notify(`已批量签发 ${rec.approval_id}（APPROVE ${n} 条），全部旧版快照已留存。`);
+  });
+
+  renderRoot();
+})();
+</script>
+</body>
+</html>

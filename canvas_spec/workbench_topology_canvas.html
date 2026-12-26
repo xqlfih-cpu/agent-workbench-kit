@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<!--
+  项目：个人多 Agent 协同与本地知识库 · 实时系统拓扑画布（设计定型稿 v1.0）
+  域：桌面端 · 后台与工具型 Web（UI设计资产库 v2.0 · 方案 A 冷静工程风）
+  复用资产：F01 顶栏（含亮/暗切换） + 混合矢量拓扑引擎（底层 SVG 正交连线 + 上层语义节点卡） + 右侧固定检查器
+  规范红线：0 外部 CDN、0 hex/rgb/hsl 字面量、0 渐变、0 emoji、4px 刻度、按钮/徽标强制 nowrap、底部操作区绝对锁定
+  数据快照：2026-12-11 09:12（同步自 dispatch_board.json / inbox_events / 01_可行性报告 / KnowledgeBase / run_dev_agent 日志）
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人多 Agent 实时系统拓扑画布 · v1.0</title>
+<link rel="stylesheet" href="../../UI设计资产库/00-tokens/tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, select {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    background: transparent;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .nowrap { white-space: nowrap; }
+
+  /* ── F01 顶栏 ─────────────────────────────────────────────── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 24px;
+    background-color: var(--card);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .brand-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .tag-brand {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--brand-border);
+    background-color: var(--brand-soft);
+    color: var(--brand-foreground);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .nav-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  .nav-btn:hover {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .nav-btn.active {
+    background-color: var(--brand-soft);
+    border-color: var(--brand-border);
+    color: var(--brand-foreground);
+  }
+  .topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .seg-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--muted);
+    gap: 2px;
+  }
+  .seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  }
+  .seg-btn:hover { color: var(--foreground); }
+  .seg-btn.active {
+    background-color: var(--card);
+    color: var(--foreground);
+    box-shadow: var(--shadow-card);
+  }
+  .ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--card);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .ctrl-btn:hover {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .avatar-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background-color: var(--secondary);
+    color: var(--secondary-foreground);
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* ── 通用徽标与状态点 ────────────────────────────────────── */
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .dot-success { background-color: var(--success); }
+  .dot-warning { background-color: var(--warning); }
+  .dot-destructive { background-color: var(--destructive); }
+  .dot-brand { background-color: var(--brand); }
+  .dot-muted { background-color: var(--muted-foreground); }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background-color: var(--secondary);
+    color: var(--secondary-foreground);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .pill-brand {
+    border-color: var(--brand-border);
+    background-color: var(--brand-soft);
+    color: var(--brand-foreground);
+  }
+  .pill-success {
+    border-color: var(--success-border);
+    background-color: var(--success-soft);
+    color: var(--success-foreground);
+  }
+  .pill-warning {
+    border-color: var(--warning-border);
+    background-color: var(--warning-soft);
+    color: var(--warning-foreground);
+  }
+  .pill-destructive {
+    border-color: var(--destructive-border);
+    background-color: var(--destructive-soft);
+    color: var(--destructive-foreground);
+  }
+  .pill-info {
+    border-color: var(--info-border);
+    background-color: var(--info-soft);
+    color: var(--info-foreground);
+  }
+
+  /* ── 主容器 ──────────────────────────────────────────────── */
+  .page-main {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 24px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Toast 提示条 */
+  .toast-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--brand-border);
+    background-color: var(--card);
+    box-shadow: var(--shadow-card);
+    font-size: 13px;
+  }
+  .toast-bar.show { display: flex; }
+
+  /* ── 顶部 4 指标卡 ───────────────────────────────────────── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .kpi-card {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-card);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    transition: border-color 120ms ease;
+  }
+  .kpi-card:hover { border-color: var(--border-strong); }
+  .kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .kpi-val {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── 主体双栏（拓扑区 + 固定检查器）─────────────────────── */
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .panel-card {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  /* ── 左侧画布工具条 ─────────────────────────────────────── */
+  .canvas-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--card);
+  }
+  .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .filter-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    margin-right: 4px;
+    white-space: nowrap;
+  }
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: all 120ms ease;
+  }
+  .filter-chip:hover {
+    background-color: var(--accent);
+    color: var(--foreground);
+  }
+  .filter-chip.active {
+    border-color: var(--brand-border);
+    background-color: var(--brand-soft);
+    color: var(--brand-foreground);
+  }
+  .canvas-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+
+  /* ── 桌面 4 层混合拓扑画布 ───────────────────────────────── */
+  .topo-stage-wrap {
+    position: relative;
+    background-color: var(--muted);
+    padding: 20px;
+    overflow-x: auto;
+  }
+  .topo-stage {
+    position: relative;
+    width: 100%;
+    min-width: 860px;
+    height: 724px;
+    margin: 0 auto;
+    border-radius: 10px;
+    border: 1px dashed var(--border-strong);
+    background-color: var(--background);
+  }
+  .topo-stage.expanded-subagents {
+    height: 804px;
+  }
+
+  /* 层级左侧垂直标签 */
+  .layer-band {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    opacity: 0.42;
+    pointer-events: none;
+  }
+  .layer-tag {
+    position: absolute;
+    left: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    text-transform: uppercase;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  /* 底层 SVG 正交矢量连线 */
+  .topo-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .edge-path {
+    fill: none;
+    stroke: var(--border-strong);
+    stroke-width: 1.75;
+    transition: stroke 160ms ease, stroke-width 160ms ease, opacity 160ms ease;
+  }
+  .edge-path.dashed { stroke-dasharray: 5 4; }
+  .edge-path.highlighted {
+    stroke: var(--brand);
+    stroke-width: 2.5;
+  }
+  .edge-path.warn-edge {
+    stroke: var(--warning);
+    stroke-width: 2;
+  }
+  .edge-path.dimmed { opacity: 0.22; }
+
+  @keyframes edgeFlow {
+    to { stroke-dashoffset: -18; }
+  }
+  .edge-path.flowing {
+    stroke-dasharray: 6 3;
+    animation: edgeFlow 0.9s linear infinite;
+  }
+
+  /* 连线上的路径徽标（HTML 渲染防 SVG 字体模糊，z-index 永远高于卡片且落在宽敞走廊中） */
+  .edge-badge {
+    position: absolute;
+    z-index: 8;
+    transform: translate(-50%, -50%);
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    color: var(--muted-foreground);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: var(--shadow-card);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: all 140ms ease;
+  }
+  .edge-badge:hover {
+    border-color: var(--brand-border);
+    color: var(--brand-foreground);
+  }
+  .edge-badge.highlighted {
+    border-color: var(--brand-border);
+    background-color: var(--brand-soft);
+    color: var(--brand-foreground);
+  }
+  .edge-badge.warn {
+    border-color: var(--warning-border);
+    background-color: var(--warning-soft);
+    color: var(--warning-foreground);
+  }
+  .edge-badge.dimmed { opacity: 0.28; }
+
+  /* 拓扑节点卡片 */
+  .topo-node {
+    position: absolute;
+    z-index: 5;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    box-shadow: var(--shadow-card);
+    padding: 12px 14px;
+    text-align: left;
+    transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease, transform 140ms ease;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .topo-node:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+  .topo-node.selected {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 2px var(--ring), var(--shadow-card);
+  }
+  .topo-node.path-active {
+    border-color: var(--brand-border);
+  }
+  .topo-node.has-warning {
+    border-color: var(--warning-border);
+  }
+  .topo-node.dimmed {
+    opacity: 0.34;
+  }
+  .node-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .node-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .node-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--secondary);
+    color: var(--foreground);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .node-icon.brand {
+    border-color: var(--brand-border);
+    background-color: var(--brand-soft);
+    color: var(--brand-foreground);
+  }
+  .node-icon.success {
+    border-color: var(--success-border);
+    background-color: var(--success-soft);
+    color: var(--success-foreground);
+  }
+  .node-icon.warning {
+    border-color: var(--warning-border);
+    background-color: var(--warning-soft);
+    color: var(--warning-foreground);
+  }
+  .node-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .node-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .node-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .node-alert {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--warning-border);
+    background-color: var(--warning-soft);
+    color: var(--warning-foreground);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .node-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+
+  /* 节点定位坐标（左右拉宽 18% 中央走廊，彻底杜绝徽标与卡片遮挡） */
+  #node-user      { left: 2.5%; top: 38px;  width: 38.5%; }
+  #node-kb        { left: 59%;  top: 38px;  width: 38.5%; }
+  #node-secretary { left: 2.5%; top: 236px; width: 38.5%; }
+  #node-brain     { left: 59%;  top: 236px; width: 38.5%; }
+  #node-dev-main  { left: 2.5%; top: 432px; width: 58.5%; }
+  #node-dev-alt   { left: 64%;  top: 432px; width: 33.5%; }
+
+  /* Layer 4 子 Agent 池（折叠态 vs 展开态） */
+  #node-subagent-pool {
+    left: 2.5%;
+    top: 612px;
+    width: 95%;
+  }
+  .subagent-expanded-grid {
+    position: absolute;
+    left: 2.5%;
+    top: 612px;
+    width: 95%;
+    display: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    z-index: 5;
+  }
+  .topo-stage.expanded-subagents #node-subagent-pool { display: none; }
+  .topo-stage.expanded-subagents .subagent-expanded-grid { display: grid; }
+  .subagent-card {
+    position: relative;
+    border-radius: 10px;
+    border: 1px solid var(--brand-border);
+    background-color: var(--card);
+    box-shadow: var(--shadow-card);
+    padding: 12px 14px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .subagent-card:hover { border-color: var(--brand); }
+  .subagent-card.selected {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 2px var(--ring), var(--shadow-card);
+  }
+
+  /* ── 底部 7 项目去向泳道表 ───────────────────────────────── */
+  .proj-strip {
+    border-top: 1px solid var(--border);
+    background-color: var(--card);
+  }
+  .proj-strip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .proj-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .proj-table th {
+    text-align: left;
+    padding: 8px 16px;
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+    font-weight: 600;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .proj-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .proj-table tbody tr {
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+  .proj-table tbody tr:hover { background-color: var(--accent); }
+  .proj-table tbody tr.active-row {
+    background-color: var(--brand-soft);
+  }
+  .proj-table tbody tr:last-child td { border-bottom: none; }
+
+  /* ── 移动端纵向流预览模式 ───────────────────────────────── */
+  .mobile-preview-shell {
+    display: none;
+    padding: 20px;
+    background-color: var(--muted);
+    justify-content: center;
+  }
+  .mobile-preview-shell.show { display: flex; }
+  .mobile-frame {
+    width: 390px;
+    max-width: 100%;
+    border-radius: 20px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--background);
+    box-shadow: var(--shadow-popover);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .mobile-header {
+    padding: 12px 16px;
+    background-color: var(--card);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .mobile-flow {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mobile-node-card {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: var(--shadow-card);
+  }
+  .mobile-node-card.selected {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .mobile-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    padding: 2px 0;
+  }
+
+  /* ── 右侧固定 372px 检查器（按钮位置绝对固定）─────────────── */
+  .inspector-card {
+    position: sticky;
+    top: 72px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 92px);
+  }
+  .inspector-head {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .inspector-body {
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+  }
+  .inspector-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .inspector-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  .kv-box {
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--muted);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .kv-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .kv-key {
+    color: var(--muted-foreground);
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .kv-val {
+    text-align: right;
+    word-break: break-all;
+    font-weight: 500;
+  }
+  .item-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .item-row {
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .item-row.warn {
+    border-color: var(--warning-border);
+    background-color: var(--warning-soft);
+  }
+  .item-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .code-snippet {
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--muted);
+    padding: 10px 12px;
+    font-size: 11px;
+    line-height: 1.5;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .inspector-footer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background-color: var(--card);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .btn-primary {
+    flex: 1;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 8px;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn-primary:hover { opacity: 0.92; }
+  .btn-secondary {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--card);
+    color: var(--foreground);
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn-secondary:hover { background-color: var(--accent); }
+
+  /* 响应式收窄 */
+  @media (max-width: 1160px) {
+    .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+    .inspector-card { position: static; max-height: none; }
+  }
+  @media (max-width: 820px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .topbar { padding: 0 12px; gap: 8px; }
+    .page-main { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- F01 统一顶栏 -->
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-logo" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <span class="brand-title">多 Agent 审批工作台</span>
+      <span class="tag-brand">系统拓扑 v1.0</span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="工作台视图">
+      <button type="button" class="nav-btn" data-nav-toast="已对应线上工作台：工作台总览">工作台总览</button>
+      <button type="button" class="nav-btn active">
+        <span>系统拓扑</span>
+        <span class="dot dot-brand"></span>
+      </button>
+      <button type="button" class="nav-btn" data-nav-toast="当前待批修改 0 条 · 正式知识库 68 篇只读">
+        <span>待批修改</span>
+        <span class="pill mono">0</span>
+      </button>
+      <button type="button" class="nav-btn" data-nav-toast="总控板共 7 个项目（1 活跃 P0 · 2 待验收 · 1 已封版）">项目总控</button>
+    </nav>
+
+    <div class="topbar-right">
+      <!-- 视图模式：桌面 SVG 拓扑 / 移动纵向流 -->
+      <div class="seg-group" role="group" aria-label="视口模式切换">
+        <button type="button" id="view-desktop-btn" class="seg-btn active">桌面拓扑</button>
+        <button type="button" id="view-mobile-btn" class="seg-btn">移动纵向流</button>
+      </div>
+
+      <!-- 调度场景切换：日常单兵 / 大工单并行子 Agent -->
+      <div class="seg-group" role="group" aria-label="子 Agent 模式演示">
+        <button type="button" id="mode-solo-btn" class="seg-btn active">日常单兵</button>
+        <button type="button" id="mode-swarm-btn" class="seg-btn">大工单子 Agent</button>
+      </div>
+
+      <!-- 亮/暗切换 -->
+      <button type="button" id="theme-toggle-btn" class="ctrl-btn" title="切换亮色 / 深色模式">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <span id="theme-toggle-text">深色</span>
+      </button>
+
+      <!-- 全局急停状态 -->
+      <button type="button" id="global-stop-btn" class="ctrl-btn" title="切换全局急停状态预览">
+        <span id="global-stop-dot" class="dot dot-success"></span>
+        <span id="global-stop-text">急停：关闭</span>
+      </button>
+
+      <div class="avatar-badge" title="最高审批人：Owner">O</div>
+    </div>
+  </header>
+
+  <main class="page-main">
+
+    <!-- 反馈提示条 -->
+    <div id="toast-bar" class="toast-bar" role="status" aria-live="polite">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span class="dot dot-brand"></span>
+        <span id="toast-msg"></span>
+      </div>
+      <button type="button" id="toast-close" class="ctrl-btn" style="height:26px;padding:0 8px;">关闭</button>
+    </div>
+
+    <!-- 顶部 4 张核心实况 KPI 卡 -->
+    <section class="kpi-grid" aria-label="系统核心状态">
+      <button type="button" class="kpi-card" data-focus-project="lieny_studio">
+        <div class="kpi-head">
+          <span>唯一 P0 主打与项目流转</span>
+          <span class="pill pill-brand">7 项目</span>
+        </div>
+        <div class="kpi-val">
+          <span>Lieny Studio</span>
+          <span class="pill pill-warning">待外部实测</span>
+        </div>
+        <div class="kpi-sub">1 活跃 P0 · 2 待人工验收 · 1 M2 已封版 · 2 云端定时 · 2 冻结</div>
+      </button>
+
+      <button type="button" class="kpi-card" data-select-node="secretary">
+        <div class="kpi-head">
+          <span>云端秘书运行状态</span>
+          <span class="pill pill-success">DataxAPI 已恢复</span>
+        </div>
+        <div class="kpi-val mono">
+          <span>0</span>
+          <span style="font-size:13px;font-weight:500;color:var(--muted-foreground);">条待入库 · 2 份调研已归档</span>
+        </div>
+        <div class="kpi-sub">BV1rX1CzREPS 与 VCPChat 均已入库 · 宿主机密钥已持久化</div>
+      </button>
+
+      <button type="button" class="kpi-card" data-select-node="kb">
+        <div class="kpi-head">
+          <span>本地知识库（唯一只读真相源）</span>
+          <span class="pill pill-success">审计全绿</span>
+        </div>
+        <div class="kpi-val mono">
+          <span>71</span>
+          <span style="font-size:13px;font-weight:500;color:var(--muted-foreground);">篇正式库 · 0 待审 · 0 待批</span>
+        </div>
+        <div class="kpi-sub">新增走决策脑直审 · 修改旧知识须人工单向回执批准</div>
+      </button>
+
+      <button type="button" class="kpi-card" data-select-node="dev_main">
+        <div class="kpi-head">
+          <span>异构开发 Agent 实测战报</span>
+          <span class="pill pill-info">DeepSeek V4.1</span>
+        </div>
+        <div class="kpi-val mono">
+          <span>2 单</span>
+          <span style="font-size:13px;font-weight:500;color:var(--muted-foreground);">合计 ¥0.09 · 4 条硬保险丝</span>
+        </div>
+        <div class="kpi-sub">T-001 SEO (¥0.04) · T-002 Creem 合规页 (¥0.05) 均已上线</div>
+      </button>
+    </section>
+
+    <!-- 主工作区：左侧拓扑画布 + 右侧固定检查器 -->
+    <section class="workspace-grid">
+
+      <!-- 左侧核心画布容器 -->
+      <div class="panel-card">
+        <!-- 项目链路高亮筛选条 -->
+        <div class="canvas-toolbar">
+          <div class="filter-row" role="group" aria-label="按项目高亮流转路径">
+            <span class="filter-label">追踪项目走向：</span>
+            <button type="button" class="filter-chip active" data-project-filter="all">全部系统链路</button>
+            <button type="button" class="filter-chip" data-project-filter="lieny_studio">
+              <span class="dot dot-brand"></span>P0 Lieny Studio
+            </button>
+            <button type="button" class="filter-chip" data-project-filter="microcapsule_analyzer">
+              <span class="dot dot-warning"></span>P1 Microcapsule
+            </button>
+            <button type="button" class="filter-chip" data-project-filter="multi_agent_kb">
+              <span class="dot dot-success"></span>P1 多Agent知识库
+            </button>
+            <button type="button" class="filter-chip" data-project-filter="epd_cron">
+              <span class="dot dot-muted"></span>P2 云端周刊/掘金
+            </button>
+            <button type="button" class="filter-chip" data-project-filter="frozen">
+              <span class="dot dot-muted"></span>冻结留存 (2)
+            </button>
+          </div>
+          <div class="canvas-meta mono">
+            <span>快照：2026-12-12 10:56</span>
+            <span>sync.py v1.5 · 6h</span>
+          </div>
+        </div>
+
+        <!-- 桌面 4 层混合拓扑画布 -->
+        <div id="desktop-stage-wrap" class="topo-stage-wrap">
+          <div id="topo-stage" class="topo-stage">
+
+            <!-- 4 层背景语义带 -->
+            <div class="layer-band" style="top:12px;height:158px;"></div>
+            <span class="layer-tag" style="top:16px;">L1 · 人类最高审批与唯一真相层</span>
+
+            <div class="layer-band" style="top:210px;height:166px;"></div>
+            <span class="layer-tag" style="top:214px;">L2 · 云端情报采集与本地中枢层</span>
+
+            <div class="layer-band" style="top:406px;height:156px;"></div>
+            <span class="layer-tag" style="top:410px;">L3 · 异构开发执行层（并发锁 1）</span>
+
+            <div id="layer4-band" class="layer-band" style="top:588px;height:118px;"></div>
+            <span class="layer-tag" style="top:592px;">L4 · 按需短命子 Agent 池（默认待命）</span>
+
+            <!-- 底层 SVG 矢量连线（viewBox 1000 x 724，精准避让左上角标签与卡片边缘） -->
+            <svg id="topo-svg" class="topo-svg" viewBox="0 0 1000 724" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <pattern id="canvas-dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <circle cx="2" cy="2" r="1" fill="var(--border-strong)" opacity="0.55"/>
+                </pattern>
+                <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--border-strong)"/>
+                </marker>
+                <marker id="arrow-brand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--brand)"/>
+                </marker>
+                <marker id="arrow-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)"/>
+                </marker>
+              </defs>
+              <rect x="0" y="0" width="1000" height="804" fill="url(#canvas-dot-grid)"/>
+
+              <!-- E1: Owner <-> 本地知识库（单向批准回执，宽 180 中央通道） -->
+              <path id="edge-user-kb" class="edge-path" d="M 410 100 L 590 100" marker-end="url(#arrow-muted)" marker-start="url(#arrow-muted)"/>
+              <!-- E2: Owner <-> 秘书 Agent（右移至 x=295 避开 L2 左上角标签） -->
+              <path id="edge-user-sec" class="edge-path" d="M 295 162 L 295 236" marker-end="url(#arrow-muted)" marker-start="url(#arrow-muted)"/>
+              <!-- E3: Owner <-> 决策脑（亮牌审批 / 项目验收） -->
+              <path id="edge-user-brain" class="edge-path" d="M 380 162 L 380 192 L 660 192 L 660 236" marker-end="url(#arrow-muted)" marker-start="url(#arrow-muted)"/>
+              <!-- E4: 秘书 Agent -> 决策脑（sync.py v1.5，宽 180 中央通道） -->
+              <path id="edge-sec-brain" class="edge-path" d="M 410 302 L 590 302" marker-end="url(#arrow-muted)"/>
+              <!-- E5: 决策脑 <-> 本地知识库（查证 / 一级直审入库） -->
+              <path id="edge-brain-kb" class="edge-path" d="M 800 236 L 800 162" marker-end="url(#arrow-muted)" marker-start="url(#arrow-muted)"/>
+              <!-- E6: 决策脑 <-> 主力开发 Agent（避开 L3 左上角标签） -->
+              <path id="edge-brain-dev" class="edge-path" d="M 680 368 L 680 392 L 340 392 L 340 432" marker-end="url(#arrow-muted)" marker-start="url(#arrow-muted)"/>
+              <!-- E7: 决策脑 -> 备选开发通道（WorkBuddy CN） -->
+              <path id="edge-brain-alt" class="edge-path dashed" d="M 820 368 L 820 432" marker-end="url(#arrow-muted)"/>
+              <!-- E8: 开发 Agent -> 子 Agent 池 -->
+              <path id="edge-dev-sub1" class="edge-path dashed" d="M 340 554 L 340 578 L 190 578 L 190 612" marker-end="url(#arrow-muted)"/>
+              <path id="edge-dev-sub2" class="edge-path dashed" d="M 340 554 L 340 578 L 500 578 L 500 612" marker-end="url(#arrow-muted)"/>
+              <path id="edge-dev-sub3" class="edge-path dashed" d="M 340 554 L 340 578 L 810 578 L 810 612" marker-end="url(#arrow-muted)"/>
+            </svg>
+
+            <!-- 路径徽标（精炼短文案 + 全部落在 155px+ 空白走廊中，永不与卡片或标签重叠） -->
+            <button type="button" class="edge-badge" id="badge-user-kb" style="left:50%;top:100px;" data-select-node="kb">回执 · 0 待批</button>
+            <button type="button" class="edge-badge" id="badge-user-sec" style="left:25.5%;top:192px;" data-select-node="secretary">手机直达 · 调研/收藏</button>
+            <button type="button" class="edge-badge" id="badge-user-brain" style="left:52%;top:192px;" data-select-node="brain">亮牌决策 · 2 待验收</button>
+            <button type="button" class="edge-badge" id="badge-sec-brain" style="left:50%;top:302px;" data-select-node="secretary">sync v1.5 · 已同步</button>
+            <button type="button" class="edge-badge" id="badge-brain-kb" style="left:80%;top:192px;" data-select-node="kb">直审入库 · 71 篇</button>
+            <button type="button" class="edge-badge" id="badge-brain-dev" style="left:51%;top:392px;" data-select-node="dev_main">工单闭环 · 2单 ¥0.09</button>
+            <button type="button" class="edge-badge" id="badge-brain-alt" style="left:82%;top:392px;" data-select-node="dev_alt">备用积分</button>
+            <button type="button" class="edge-badge" id="badge-dev-sub" style="left:50%;top:578px;" data-select-node="subagents">大工单按需派发（当前待命）</button>
+
+            <!-- L1 左：Owner（最高审批与方向裁决） -->
+            <button type="button" class="topo-node" id="node-user" data-node="user">
+              <div class="node-top">
+                <div class="node-title-wrap">
+                  <span class="node-icon brand">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </span>
+                  <div style="min-width:0;">
+                    <div class="node-title">Owner · 最高审批与方向裁决</div>
+                    <div class="node-sub">手机 / 桌面工作台 · workbench.example.com/workbench/</div>
+                  </div>
+                </div>
+                <span class="pill pill-brand">审批人</span>
+              </div>
+              <div class="node-metrics">
+                <span class="pill pill-warning">P0 Lieny 外部实测</span>
+                <span class="pill">P1 Microcapsule 真图</span>
+                <span class="pill pill-success">M2 已验收</span>
+              </div>
+              <div class="node-foot">
+                <span>手握单向回执与对外发布权限</span>
+                <span class="mono">APP-20261210 已核销</span>
+              </div>
+            </button>
+
+            <!-- L1 右：本地知识库 -->
+            <button type="button" class="topo-node" id="node-kb" data-node="kb">
+              <div class="node-top">
+                <div class="node-title-wrap">
+                  <span class="node-icon success">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+                  </span>
+                  <div style="min-width:0;">
+                    <div class="node-title">本地知识库 · 唯一只读真相源</div>
+                    <div class="node-sub mono"><WORKSPACE_ROOT>/KnowledgeBase/00_正式库</div>
+                  </div>
+                </div>
+                <span class="pill pill-success">全绿</span>
+              </div>
+              <div class="node-metrics">
+                <span class="pill pill-success mono">71 篇正式库</span>
+                <span class="pill mono">0 待审新增</span>
+                <span class="pill mono">0 待批修改</span>
+              </div>
+              <div class="node-foot">
+                <span>两级门禁：新增直审 / 改旧须人工批</span>
+                <span class="mono">kb_audit PASS</span>
+              </div>
+            </button>
+
+            <!-- L2 左：秘书 Agent（云端 agent-primary） -->
+            <button type="button" class="topo-node" id="node-secretary" data-node="secretary">
+              <div class="node-top">
+                <div class="node-title-wrap">
+                  <span class="node-icon success">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                  </span>
+                  <div style="min-width:0;">
+                    <div class="node-title">秘书 Agent · 云端 agent-primary</div>
+                    <div class="node-sub mono">YOUR_SERVER_IP:8101（严禁碰 isolated-peer）</div>
+                  </div>
+                </div>
+                <span class="pill pill-success">在线健康</span>
+              </div>
+              <div class="node-metrics">
+                <span class="pill pill-success mono">0 待入库</span>
+                <span class="pill pill-success">DataxAPI 已持久化</span>
+                <span class="pill">P2 周刊/掘金 cron</span>
+              </div>
+              <div class="node-foot">
+                <span>/etc/agent-primary-env/datax.env 已生效</span>
+                <span class="mono">HTTP 200</span>
+              </div>
+            </button>
+
+            <!-- L2 右：决策脑 Agent（Antigravity · 鲲鹏） -->
+            <button type="button" class="topo-node selected" id="node-brain" data-node="brain">
+              <div class="node-top">
+                <div class="node-title-wrap">
+                  <span class="node-icon brand">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+                  </span>
+                  <div style="min-width:0;">
+                    <div class="node-title">决策脑 Agent · 鲲鹏（Antigravity）</div>
+                    <div class="node-sub">架构拆解 · 管总控板 · 签发工单 · 黑盒验收</div>
+                  </div>
+                </div>
+                <span class="pill pill-brand">在线主控</span>
+              </div>
+              <div class="node-metrics">
+                <span class="pill pill-success">71 篇库已同步</span>
+                <span class="pill pill-brand">M3 A2UI 备忘已入库</span>
+                <span class="pill mono">并发锁 1/1</span>
+              </div>
+              <div class="node-foot">
+                <span>四道防线：自证 → 扫描 → 黑盒 → 外部评审</span>
+                <span class="mono">_dispatch/</span>
+              </div>
+            </button>
+
+            <!-- L3 左：主力自动开发 Agent（DeepSeek V4.1） -->
+            <button type="button" class="topo-node" id="node-dev-main" data-node="dev_main">
+              <div class="node-top">
+                <div class="node-title-wrap">
+                  <span class="node-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                  </span>
+                  <div style="min-width:0;">
+                    <div class="node-title">主力自动开发 Agent · DeepSeek V4.1</div>
+                    <div class="node-sub mono">_dispatch/run_dev_agent.py v1.0 · deepseek-flash / v4-pro</div>
+                  </div>
+                </div>
+                <span class="pill pill-success">已首飞 2 单</span>
+              </div>
+              <div class="node-metrics">
+                <span class="pill">4 条硬保险丝（路径锁 / 禁推送 / 轮次帽 / 审计）</span>
+                <span class="pill pill-info mono">T-001 ¥0.04</span>
+                <span class="pill pill-info mono">T-002 ¥0.05</span>
+              </div>
+              <div class="node-foot">
+                <span>最近作业仓：40_林野/04_产品代码_林野v0.1（现已封版）</span>
+                <span class="mono">缓存命中 94%</span>
+              </div>
+            </button>
+
+            <!-- L3 右：备选交互通道（WorkBuddy CN） -->
+            <button type="button" class="topo-node" id="node-dev-alt" data-node="dev_alt">
+              <div class="node-top">
+                <div class="node-title-wrap">
+                  <span class="node-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </span>
+                  <div style="min-width:0;">
+                    <div class="node-title">备选开发 · WorkBuddy CN</div>
+                    <div class="node-sub">连续订阅积分 · 交互式微调兜底</div>
+                  </div>
+                </div>
+                <span class="pill">待命</span>
+              </div>
+              <div class="node-metrics">
+                <span class="pill">UI 精修</span>
+                <span class="pill">长重构备用</span>
+              </div>
+              <div class="node-foot">
+                <span>不走 API 按量扣费</span>
+                <span class="mono">待按需启用</span>
+              </div>
+            </button>
+
+            <!-- L4 折叠态（日常单兵模式） -->
+            <button type="button" class="topo-node" id="node-subagent-pool" data-node="subagents">
+              <div class="node-top">
+                <div class="node-title-wrap">
+                  <span class="node-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/></svg>
+                  </span>
+                  <div style="min-width:0;">
+                    <div class="node-title">按需短命子 Agent 池 · 当前待命（日常单兵直出，零传话重读税）</div>
+                    <div class="node-sub">仅在 ≥4 文件跨模块 / 独立回归验证 / 盲评排错时由决策脑或开发 Agent 临时拉起，干完即销毁</div>
+                  </div>
+                </div>
+                <span class="pill">3 种角色就绪</span>
+              </div>
+              <div class="node-metrics">
+                <span class="pill">coder · 文件锁隔离编写</span>
+                <span class="pill">tester · 独立黑盒单测</span>
+                <span class="pill">reviewer · 视觉 / 安全 / 排错盲评</span>
+                <span class="pill pill-brand">点顶栏「大工单子 Agent」可展开演示</span>
+              </div>
+            </button>
+
+            <!-- L4 展开态（大工单并行子 Agent 演示模式） -->
+            <div class="subagent-expanded-grid" id="subagent-expanded-grid">
+              <button type="button" class="subagent-card" data-node="sub_coder">
+                <div class="node-top">
+                  <div class="node-title">子 Agent · coder（写码专员）</div>
+                  <span class="pill pill-brand">演示激活</span>
+                </div>
+                <div class="node-sub">文件锁隔离 · 按模块切片并行实现</div>
+                <div class="node-metrics">
+                  <span class="pill mono">deepseek-flash</span>
+                  <span class="pill">只改白名单目录</span>
+                </div>
+                <div class="node-foot">
+                  <span>产出：diff + 自测日志</span>
+                  <span class="mono">用完即毁</span>
+                </div>
+              </button>
+
+              <button type="button" class="subagent-card" data-node="sub_tester">
+                <div class="node-top">
+                  <div class="node-title">子 Agent · tester（独立验证）</div>
+                  <span class="pill pill-success">演示激活</span>
+                </div>
+                <div class="node-sub">与写码隔离上下文 · 专跑黑盒与边界测试</div>
+                <div class="node-metrics">
+                  <span class="pill mono">pytest / node --check</span>
+                  <span class="pill">拒绝自证</span>
+                </div>
+                <div class="node-foot">
+                  <span>产出：通过率与失败复现</span>
+                  <span class="mono">用完即毁</span>
+                </div>
+              </button>
+
+              <button type="button" class="subagent-card" data-node="sub_reviewer">
+                <div class="node-top">
+                  <div class="node-title">子 Agent · reviewer（盲评排错）</div>
+                  <span class="pill pill-info">演示激活</span>
+                </div>
+                <div class="node-sub">只读权限 · 核查 UI 红线 / 安全 / 疑难 Bug</div>
+                <div class="node-metrics">
+                  <span class="pill mono">deepseek-v4-pro / 鲲鹏</span>
+                  <span class="pill">只读不改文件</span>
+                </div>
+                <div class="node-foot">
+                  <span>产出：分级问题清单</span>
+                  <span class="mono">用完即毁</span>
+                </div>
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 移动端纵向流预览模式 -->
+        <div id="mobile-stage-wrap" class="mobile-preview-shell">
+          <div class="mobile-frame">
+            <div class="mobile-header">
+              <span>手机端 · 系统拓扑纵向流</span>
+              <span class="pill pill-brand">390px 预览</span>
+            </div>
+            <div class="mobile-flow" id="mobile-flow-list">
+              <!-- JS 动态渲染，保证与桌面数据完全一致 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部全工作区 7 项目实时去向泳道表 -->
+        <div class="proj-strip">
+          <div class="proj-strip-head">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:13px;font-weight:600;">全工作区项目实时去向</span>
+              <span class="pill mono">7 项目</span>
+            </div>
+            <span style="font-size:12px;color:var(--muted-foreground);">点击任意项目行，高亮它在拓扑图中的流转位置与代码目录</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="proj-table">
+              <thead>
+                <tr>
+                  <th>优先级</th>
+                  <th>项目名称</th>
+                  <th>当前所处节点</th>
+                  <th>代码 / 资料目录</th>
+                  <th>当前状态</th>
+                  <th>下一步唯一动作</th>
+                </tr>
+              </thead>
+              <tbody id="project-tbody">
+                <!-- JS 渲染 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧固定 372px 节点/项目实时详情检查器 -->
+      <aside class="panel-card inspector-card" aria-label="实时详情检查器">
+        <div class="inspector-head">
+          <div style="min-width:0;">
+            <div id="insp-category" class="inspector-label">节点检查器</div>
+            <h2 id="insp-title" style="margin:4px 0 0;font-size:16px;font-weight:600;line-height:1.3;">决策脑 Agent · 鲲鹏</h2>
+          </div>
+          <span id="insp-badge" class="pill pill-brand">在线主控</span>
+        </div>
+
+        <div id="insp-body" class="inspector-body">
+          <!-- JS 渲染详情内容 -->
+        </div>
+
+        <!-- 底部操作区位置绝对固定（遵循确认规范，绝不随正文长度跳动） -->
+        <div class="inspector-footer">
+          <button type="button" id="insp-primary-btn" class="btn-primary">复制快捷命令</button>
+          <button type="button" id="insp-secondary-btn" class="btn-secondary">重置高亮</button>
+        </div>
+      </aside>
+
+    </section>
+  </main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ── 1. 真实工作区数据快照（2026-12-11 09:12 核实） ──────────────── */
+  const NODES = {
+    user: {
+      id: 'user',
+      category: 'L1 · 人类最高审批层',
+      title: 'Owner · 最高审批与方向裁决',
+      badgeText: '审批人',
+      badgeClass: 'pill-brand',
+      summary: '掌握全局方向、对外发布动作与旧知识修改最终拍板权；通过手机/桌面浏览器单向签发回执，不直接暴露本地写权限给公网。',
+      kv: [
+        { k: '云端审批入口', v: 'https://workbench.example.com/workbench/' },
+        { k: '最近签发回执', v: 'APP-20261210-214736 (M2 验收通过)' },
+        { k: '每周可用时间', v: '10–20 小时（只认外部真信号）' },
+        { k: '当前唯一焦点', v: 'P0 Lieny Studio 3 人实测 + Creem 催审' }
+      ],
+      itemsTitle: '当前待人工关注事项（3）',
+      items: [
+        { title: 'Lieny Studio · 外部实测与 Creem 催审', tag: 'P0 唯一主打', tagCls: 'pill-brand', desc: '旧域 301 与基础 SEO 已完成；Show HN / AlternativeTo 已提交，重点获取 3 人实测卡点。' },
+        { title: 'VCPChat 调研报告裁决', tag: '待确认入库', tagCls: 'pill-info', desc: '报告已拉回本地：CC BY-NC-SA 4.0 禁商用，决策脑建议不立项、收进正式库留底。' },
+        { title: '今早新视频 BV1rX1CzREPS', tag: '待转写', tagCls: 'pill-warning', desc: '《这个skill太有意思了，什么都能拆开研究》（开源 teardown Skill），确认后用 5070 离线转写入库。' }
+      ],
+      cmd: 'https://workbench.example.com/workbench/',
+      primaryLabel: '复制工作台地址'
+    },
+
+    kb: {
+      id: 'kb',
+      category: 'L1 · 唯一只读真相源',
+      title: '本地知识库（KnowledgeBase）',
+      badgeText: '71 篇全绿',
+      badgeClass: 'pill-success',
+      summary: '所有 Agent 共享的沉淀底座。采用两级门禁：新增知识由决策脑直审入正式库；修改/覆盖已有知识必须经管理员在工作台签发单向回执后由 sync.py 自动核销。',
+      kv: [
+        { k: '正式库目录', v: '<WORKSPACE_ROOT>/KnowledgeBase/00_正式库' },
+        { k: '正式库篇数', v: '71 篇 .md（143 个只读文件）' },
+        { k: '待审新增 / 待批修改', v: '0 篇 / 0 篇' },
+        { k: '校验命令', v: 'kb_gatekeeper.py audit（全部通过）' }
+      ],
+      itemsTitle: '近期入库标杆条目',
+      items: [
+        { title: 'KB-06-005 · A2UI 动态插槽 + PWA 轻桌面化三步路线', tag: '架构备忘', tagCls: 'pill-brand', desc: '定型 M2.1 → M3 → M4 演进路径与 8 类白名单组件目录规范。' },
+        { title: 'KB-03-006 · VCPChat 与 AI 原生桌面系统调研', tag: '产品调研', tagCls: 'pill-info', desc: '明确 CC BY-NC-SA 4.0 禁商用一票否决，提炼共笔/Loom/Widget 三范式。' },
+        { title: 'KB-02-037 · 开源 Skill teardown（3D 离线原理拆解）', tag: '5070 离线转写', tagCls: 'pill-success', desc: 'RTX 5070 推理 6.9s 零费用转写精读，附 4 要素提示词模板。' }
+      ],
+      cmd: '<USER_HOME>\\.workbuddy\\binaries\\python\\envs\\default\\Scripts\\python.exe <WORKSPACE_ROOT>\\KnowledgeBase\\tools\\kb_gatekeeper.py audit',
+      primaryLabel: '复制审计命令'
+    },
+
+    secretary: {
+      id: 'secretary',
+      category: 'L2 · 云端情报与定时执行',
+      title: '秘书 Agent（云端 agent-primary）',
+      badgeText: '在线健康',
+      badgeClass: 'pill-success',
+      summary: '运行在广州轻量云 Docker 容器 agent-primary（端口 8101），24 小时在线承接用户在手机端发来的链接收藏、可行性调研与每周一自动文献/新闻推送。严格与 isolated-peer 物理隔离。',
+      kv: [
+        { k: '宿主机 / 容器', v: 'YOUR_SERVER_IP · docker agent-primary (8101, HTTP 200)' },
+        { k: '自动同步策略', v: 'sync.py v1.5（每 6h + 登录延迟 2m）' },
+        { k: 'DataxAPI 密钥', v: '/etc/agent-primary-env/datax.env (chmod 600 已持久化)' },
+        { k: '待入库队列', v: '0 条（16/16 历史链接全部 DONE）' }
+      ],
+      itemsTitle: '最新完成与运行状态',
+      items: [
+        { title: 'DataxAPI Key 已完成宿主机持久化恢复', tag: '已生效', tagCls: 'pill-success', desc: '仅对 agent-primary 挂载 env_file 并独立重建，isolated-peer 保持 Up 4 weeks 零受影响；可随时按 $0.50 预算上限补跑用户留言调研。' },
+        { title: 'BV1rX1CzREPS（teardown Skill）已转写入库', tag: 'KB-02-037', tagCls: 'pill-success', desc: '已由本地 RTX 5070 离线零费用转写精读并归档至 02_AI·Agent与VibeCoding。' },
+        { title: 'VCPChat 调研 + A2UI 演进路线已归档', tag: 'KB-03-006 / 06-005', tagCls: 'pill-info', desc: '已完成正式入库并经 sync.py 同步回云端。' }
+      ],
+      cmd: '<USER_HOME>\\.workbuddy\\binaries\\python\\envs\\default\\Scripts\\python.exe <WORKSPACE_ROOT>\\2026-10-15_云端部署\\2026-10-15_云端部署脚本包\\sync.py --apply-approvals',
+      primaryLabel: '复制手动同步命令'
+    },
+
+    brain: {
+      id: 'brain',
+      category: 'L2 · 本地决策中枢',
+      title: '决策脑 Agent · 鲲鹏（Antigravity）',
+      badgeText: '在线主控',
+      badgeClass: 'pill-brand',
+      summary: '本地唯一架构师、总控板维护者与验收官。负责把需求方意图拆成清晰工单，控制全工作区并发上限（max_active_dev = 1），把关四道审核防线，绝不越权执行对外发布。',
+      kv: [
+        { k: '调度总线目录', v: '<WORKSPACE_ROOT>/_dispatch/' },
+        { k: '机器真相源', v: '_dispatch/dispatch_board.json' },
+        { k: '并发控制', v: 'max_active_dev = 1（当前 0 运行中）' },
+        { k: '验收防线', v: 'AI自证 → 机器扫描 → 黑盒测试 → 外部评审' }
+      ],
+      itemsTitle: '当前决策脑在办清单',
+      items: [
+        { title: '定型「系统拓扑画布」并交付审阅', tag: '进行中', tagCls: 'pill-brand', desc: '审阅通过后，再派 DeepSeek V4.1 接真实 /api/state 合并入线上工作台。' },
+        { title: '输出 VCPChat 裁决结论 + DataxAPI 持久化方案', tag: '已完成', tagCls: 'pill-success', desc: '已核查云端 docker-compose.yml（严守红线未碰 isolated-peer），给出最小安全修复脚本。' },
+        { title: '等待拍板：是否立即离线转写 BV1rX1CzREPS', tag: '待人工确认', tagCls: 'pill-warning', desc: '确认后调用本地 RTX 5070 零费用转写 + 结构化精读入正式库。' }
+      ],
+      cmd: '<WORKSPACE_ROOT>\\_dispatch\\dispatch_board.json',
+      primaryLabel: '复制总控板路径'
+    },
+
+    dev_main: {
+      id: 'dev_main',
+      category: 'L3 · 主力异构代码执行',
+      title: '主力自动开发 Agent（DeepSeek V4.1）',
+      badgeText: '已首飞 2 单',
+      badgeClass: 'pill-success',
+      summary: '由决策脑通过 run_dev_agent.py 调度，直连 DeepSeek V4.1（deepseek-flash / deepseek-v4-pro），内置 4 条代码级硬保险丝，单次小工单成本仅 ¥0.04–¥0.05。',
+      kv: [
+        { k: '执行器路径', v: '<WORKSPACE_ROOT>/_dispatch/run_dev_agent.py' },
+        { k: '默认主力模型', v: 'deepseek-flash（复杂架构切 v4-pro）' },
+        { k: '4 条硬保险丝', v: '工作区路径锁 / 禁 git push / 轮次上限 / 全量轨迹审计' },
+        { k: '累计真实成本', v: '2 单共约 ¥0.09（Prompt 缓存命中 94%–95%）' }
+      ],
+      itemsTitle: '最近 2 单真实生产战报',
+      items: [
+        { title: 'T-20261210-001 · lieny.app 基础 SEO 补齐', tag: '¥0.04 · 48.6s', tagCls: 'pill-success', desc: 'RUN-20261210-210745 · 改 8 文件（sitemap/robots/5 HTML/worker），GSC 提交 5 页全部 Success。' },
+        { title: 'T-20261210-002 · Creem 审核合规页修订', tag: '¥0.05 · 54.2s', tagCls: 'pill-success', desc: 'RUN-20261210-214806 · 改 terms/refund/privacy 3 页，已打包部署至 lieny.app。' }
+      ],
+      cmd: '<USER_HOME>\\.workbuddy\\binaries\\python\\envs\\default\\Scripts\\python.exe <WORKSPACE_ROOT>\\_dispatch\\run_dev_agent.py --help',
+      primaryLabel: '复制执行器命令'
+    },
+
+    dev_alt: {
+      id: 'dev_alt',
+      category: 'L3 · 交互式开发备选',
+      title: '备选开发通道（WorkBuddy CN）',
+      badgeText: '积分待命',
+      badgeClass: 'pill',
+      summary: '利用现有的 WorkBuddy CN 连续订阅积分作为交互式开发兜底通道，适合高互动的页面精修或大跨度重构，避免按量 API 费用波动。',
+      kv: [
+        { k: '计费方式', v: '连续订阅积分（不耗 DeepSeek 余额）' },
+        { k: '适用场景', v: '需要边看边调的视觉细节 / 交互式排错' },
+        { k: '协同规则', v: '共享 _dispatch/ 工单与 <WORKSPACE_ROOT>/UI设计资产库' }
+      ],
+      itemsTitle: '调用纪律',
+      items: [
+        { title: '不与 DeepSeek V4.1 同时改同一项目', tag: '并发锁=1', tagCls: 'pill-info', desc: '同一时刻只允许一个开发 Agent 持有项目写入锁，防止覆盖冲突。' }
+      ],
+      cmd: '<WORKSPACE_ROOT>\\UI设计资产库\\AGENTS.md',
+      primaryLabel: '复制 UI 规范路径'
+    },
+
+    subagents: {
+      id: 'subagents',
+      category: 'L4 · 按需短命子 Agent 池',
+      title: '短命子 Agent 池（默认待命）',
+      badgeText: '防重读税',
+      badgeClass: 'pill',
+      summary: '采用「1 个固定开发 Agent + 按需短命子 Agent」轻量范式。日常小改直接单兵直出，避免多 Agent 来回传话产生的上下文重读税；仅在命中 3 条阈值时临时拉起、用完即毁。',
+      kv: [
+        { k: '触发阈值 1', v: '单工单 ≥4 文件跨模块并行改动 → 拉 coder' },
+        { k: '触发阈值 2', v: '需与写码者隔离做回归/黑盒单测 → 拉 tester' },
+        { k: '触发阈值 3', v: '红线扫描 / 视觉审计 / 2 次卡死排错 → 拉 reviewer' },
+        { k: '生命周期', v: '单任务临时创建，交付结构化报告后立即销毁' }
+      ],
+      itemsTitle: '三种标准短命角色',
+      items: [
+        { title: 'coder（文件锁隔离写码）', tag: '写权限受控', tagCls: 'pill-brand', desc: '按文件白名单切片实现，互不踩踏。' },
+        { title: 'tester（独立黑盒测试）', tag: '拒绝自证', tagCls: 'pill-success', desc: '不看写码思考过程，只按验收标准跑 pytest / Playwright / node --check。' },
+        { title: 'reviewer（只读盲评排错）', tag: '只读审计', tagCls: 'pill-info', desc: '严查 UI 红线、安全越权与隐藏边界条件。' }
+      ],
+      cmd: '点击顶栏「大工单子 Agent」即可在画布展开 3 个子 Agent 并行连线',
+      primaryLabel: '切换大工单演示'
+    },
+
+    sub_coder: {
+      id: 'sub_coder',
+      category: 'L4 · 短命子 Agent（演示）',
+      title: '子 Agent · coder（文件锁写码专员）',
+      badgeText: '演示激活',
+      badgeClass: 'pill-brand',
+      summary: '在跨模块大工单中被临时拉起，严格绑定白名单文件锁，只负责按接口契约产出干净 diff 与自测输出。',
+      kv: [
+        { k: '推荐模型', v: 'deepseek-flash（快而省）' },
+        { k: '权限边界', v: '只读写工单声明的目标目录，禁碰其他项目' },
+        { k: '销毁时机', v: 'diff 合并并通过 tester 验证后立即销毁' }
+      ],
+      itemsTitle: '典型并行切片示例',
+      items: [
+        { title: '后端 /api/state 扩展 + 前端拓扑组件并行开发', tag: '文件锁隔离', tagCls: 'pill-brand', desc: '后端改 workbench_server.py，前端改 topology.js，零冲突合入。' }
+      ],
+      cmd: 'coder 子 Agent 遵循 run_dev_agent.py 同款路径锁',
+      primaryLabel: '返回日常单兵模式'
+    },
+
+    sub_tester: {
+      id: 'sub_tester',
+      category: 'L4 · 短命子 Agent（演示）',
+      title: '子 Agent · tester（独立黑盒测试员）',
+      badgeText: '演示激活',
+      badgeClass: 'pill-success',
+      summary: '与写码 Agent 完全隔离上下文，仅读取验收清单与最终产物执行黑盒验证，从机制上杜绝「自己写代码自己说通过」。',
+      kv: [
+        { k: '核心工具', v: 'pytest / node --check / 静态红线扫描 / Playwright' },
+        { k: '权限边界', v: '只读源码 + 仅可运行测试命令，禁改业务代码' },
+        { k: '输出物', v: '通过率、失败复现步骤、原始报错日志' }
+      ],
+      itemsTitle: '双向断言原则',
+      items: [
+        { title: '既测「脏数据被拦截」，也测「正常流能跑通」', tag: '防假绿', tagCls: 'pill-success', desc: '确保不会为了过单测而破坏已有功能。' }
+      ],
+      cmd: 'pytest -q && node --check',
+      primaryLabel: '返回日常单兵模式'
+    },
+
+    sub_reviewer: {
+      id: 'sub_reviewer',
+      category: 'L4 · 短命子 Agent（演示）',
+      title: '子 Agent · reviewer（只读盲评与排错）',
+      badgeText: '演示激活',
+      badgeClass: 'pill-info',
+      summary: '在高风险改动、UI 交付或连续 2 轮修 Bug 卡死时介入，用更强推理视角独立审视 diff 与根因。',
+      kv: [
+        { k: '推荐模型', v: 'deepseek-v4-pro 或 Antigravity 鲲鹏直审' },
+        { k: '权限边界', v: '纯只读，严禁直接修改文件' },
+        { k: '审查重点', v: '安全密钥防泄漏 / UI 零字面量红线 / 逻辑漏洞' }
+      ],
+      itemsTitle: '常见拦截项',
+      items: [
+        { title: '拦截硬编码颜色、外部 CDN、未授权路径写入', tag: '硬门禁', tagCls: 'pill-info', desc: '将问题按 P0/P1/P2 分级打回给决策脑决定是否返工。' }
+      ],
+      cmd: '只读盲评 · 产出分级问题清单',
+      primaryLabel: '返回日常单兵模式'
+    }
+  };
+
+  /* ── 2. 全工作区 7 项目真实去向映射（与 dispatch_board.json 100% 对齐） ── */
+  const PROJECTS = [
+    {
+      id: 'lieny_studio',
+      filterKey: 'lieny_studio',
+      priority: 'P0',
+      priorityCls: 'pill-brand',
+      name: '示例项目 A（出海交互产品）',
+      whereLabel: 'Owner · 外部实测与支付验收',
+      whereNode: 'user',
+      pathNodes: ['user', 'brain', 'dev_main'],
+      pathEdges: ['edge-user-brain', 'edge-brain-dev'],
+      pathBadges: ['badge-user-brain', 'badge-brain-dev'],
+      repo: '40_林野/04_产品代码_林野v0.1',
+      status: 'WAIT_USER_ACCEPTANCE',
+      statusText: '封版 · 外部验证',
+      statusCls: 'pill-warning',
+      nextAction: '完成 3 人真实测试 + 催 Creem 改名过审（Show HN / AlternativeTo 已提）',
+      redLine: '拿到 3 人实测卡点或首位陌生付费用户前，零新功能开发',
+      reviewDate: '2026-12-17'
+    },
+    {
+      id: 'microcapsule_analyzer',
+      filterKey: 'microcapsule_analyzer',
+      priority: 'P1',
+      priorityCls: 'pill-warning',
+      name: '示例项目 B（显微图像分析工具）',
+      whereLabel: 'Owner · 真图实测验收',
+      whereNode: 'user',
+      pathNodes: ['user', 'brain'],
+      pathEdges: ['edge-user-brain'],
+      pathBadges: ['badge-user-brain'],
+      repo: '<WORKSPACE_ROOT>/microcapsule-analyzer',
+      status: 'WAIT_USER_ACCEPTANCE',
+      statusText: '封版 · 待真图',
+      statusCls: 'pill-warning',
+      nextAction: '用真实显微图跑通 MicrocapsuleAnalyzer.exe 留存结果；等 @bnorthan 回信',
+      redLine: '收到外部回复或真图卡点前零代码投入（110 项测试全绿）',
+      reviewDate: '2026-12-17'
+    },
+    {
+      id: 'multi_agent_kb',
+      filterKey: 'multi_agent_kb',
+      priority: 'P1',
+      priorityCls: 'pill-success',
+      name: '个人多 Agent 与本地知识库',
+      whereLabel: '决策脑 · M2 封版观测 + 拓扑定型',
+      whereNode: 'brain',
+      pathNodes: ['user', 'kb', 'secretary', 'brain', 'dev_main'],
+      pathEdges: ['edge-user-kb', 'edge-user-sec', 'edge-user-brain', 'edge-sec-brain', 'edge-brain-kb', 'edge-brain-dev'],
+      pathBadges: ['badge-user-kb', 'badge-user-sec', 'badge-user-brain', 'badge-sec-brain', 'badge-brain-kb', 'badge-brain-dev'],
+      repo: '2026-12-06_个人多Agent协同与本地知识库',
+      status: 'DONE',
+      statusText: 'M2 已验收封版',
+      statusCls: 'pill-success',
+      nextAction: '稳定运行 1–2 周；完成拓扑画布定型与 agent-primary DataxAPI 持久化恢复',
+      redLine: '严禁触碰 isolated-peer；旧知识修改须人工确认；暂不开 M3 无头守护',
+      reviewDate: '2026-12-17'
+    },
+    {
+      id: 'epd_weekly_push',
+      filterKey: 'epd_cron',
+      priority: 'P2',
+      priorityCls: 'pill',
+      name: '电子纸文献 / 新闻周度推送',
+      whereLabel: '秘书 Agent · 云端 cron 自动',
+      whereNode: 'secretary',
+      pathNodes: ['secretary', 'brain', 'kb'],
+      pathEdges: ['edge-sec-brain', 'edge-brain-kb'],
+      pathBadges: ['badge-sec-brain', 'badge-brain-kb'],
+      repo: '电子纸文献周度推送 / 电子纸周刊推送',
+      status: 'PAUSED',
+      statusText: '云端自动运行',
+      statusCls: 'pill-info',
+      nextAction: '每周一晚自动跑并传 ima 知识库（已更至 2026-12-07），仅异常介入',
+      redLine: '12-17 前暂停手工改写发公众号/知乎',
+      reviewDate: '2026-12-17'
+    },
+    {
+      id: 'epd_comment_mining',
+      filterKey: 'epd_cron',
+      priority: 'P2',
+      priorityCls: 'pill',
+      name: '评论掘金 / 终端信号监测',
+      whereLabel: '秘书 Agent · 云端 cron 自动',
+      whereNode: 'secretary',
+      pathNodes: ['secretary', 'brain'],
+      pathEdges: ['edge-sec-brain'],
+      pathBadges: ['badge-sec-brain'],
+      repo: '<WORKSPACE_ROOT>/评论掘金项目',
+      status: 'PAUSED',
+      statusText: '云端自动运行',
+      statusCls: 'pill-info',
+      nextAction: '保持无 Key 采集与日志监控，异常退出码触发时介入',
+      redLine: '不主动扩展新采集需求',
+      reviewDate: '2026-12-17'
+    },
+    {
+      id: 'fde_delivery',
+      filterKey: 'frozen',
+      priority: 'P3',
+      priorityCls: 'pill',
+      name: 'FDE 应聘交付（patent_agent v1.4）',
+      whereLabel: '已冻结 · 成品封存留底',
+      whereNode: 'kb',
+      pathNodes: ['kb'],
+      pathEdges: [],
+      pathBadges: [],
+      repo: '2026-12-01_FDE应聘材料 / patent_agent',
+      status: 'PAUSED',
+      statusText: '冻结留存',
+      statusCls: 'pill',
+      nextAction: '招聘方一周未回复已冻结，待新机会触发再启',
+      redLine: '无明确新面试/新机会前零投入',
+      reviewDate: '2026-12-17'
+    },
+    {
+      id: 'frozen_monetization_lines',
+      filterKey: 'frozen',
+      priority: 'P3',
+      priorityCls: 'pill',
+      name: '低 ROI 变现支线（淘宝/链动/顾问）',
+      whereLabel: '已冻结 · 物料存盘',
+      whereNode: 'kb',
+      pathNodes: ['kb'],
+      pathEdges: [],
+      pathBadges: [],
+      repo: '淘宝店运营 / 链动小铺 / 新材料顾问',
+      status: 'PAUSED',
+      statusText: '冻结留存',
+      statusCls: 'pill',
+      nextAction: '全部挂起，待 Lieny 拿到外部真实信号后重估',
+      redLine: '不新开文件、不改文案、不注册新店',
+      reviewDate: '2026-12-17'
+    }
+  ];
+
+  /* ── 3. 状态管理 ─────────────────────────────────────────── */
+  const state = {
+    view: 'desktop',         // 'desktop' | 'mobile'
+    subagentMode: 'solo',    // 'solo' | 'swarm'
+    projectFilter: 'all',    // 'all' | filterKey | project.id
+    selectedType: 'node',    // 'node' | 'project'
+    selectedId: 'brain',
+    globalStop: false,
+    dark: false
+  };
+
+  /* ── 4. DOM 引用 ─────────────────────────────────────────── */
+  const stageEl = document.getElementById('topo-stage');
+  const svgEl = document.getElementById('topo-svg');
+  const layer4Band = document.getElementById('layer4-band');
+  const desktopWrap = document.getElementById('desktop-stage-wrap');
+  const mobileWrap = document.getElementById('mobile-stage-wrap');
+  const mobileList = document.getElementById('mobile-flow-list');
+  const projectTbody = document.getElementById('project-tbody');
+  const toastBar = document.getElementById('toast-bar');
+  const toastMsg = document.getElementById('toast-msg');
+
+  const inspCategory = document.getElementById('insp-category');
+  const inspTitle = document.getElementById('insp-title');
+  const inspBadge = document.getElementById('insp-badge');
+  const inspBody = document.getElementById('insp-body');
+  const inspPrimaryBtn = document.getElementById('insp-primary-btn');
+  const inspSecondaryBtn = document.getElementById('insp-secondary-btn');
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastMsg.textContent = msg;
+    toastBar.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastBar.classList.remove('show');
+    }, 3600);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* ── 5. 渲染底部项目表 ───────────────────────────────────── */
+  function renderProjectTable() {
+    projectTbody.innerHTML = PROJECTS.map(function (p) {
+      const isRowActive =
+        (state.selectedType === 'project' && state.selectedId === p.id) ||
+        (state.projectFilter === p.id || state.projectFilter === p.filterKey);
+      return (
+        '<tr data-project-id="' + escapeHtml(p.id) + '" class="' + (isRowActive ? 'active-row' : '') + '">' +
+          '<td><span class="pill ' + p.priorityCls + ' mono">' + escapeHtml(p.priority) + '</span></td>' +
+          '<td style="font-weight:600;white-space:nowrap;">' + escapeHtml(p.name) + '</td>' +
+          '<td style="white-space:nowrap;">' + escapeHtml(p.whereLabel) + '</td>' +
+          '<td class="mono" style="color:var(--muted-foreground);white-space:nowrap;">' + escapeHtml(p.repo) + '</td>' +
+          '<td><span class="pill ' + p.statusCls + '">' + escapeHtml(p.statusText) + '</span></td>' +
+          '<td style="max-width:280px;color:var(--muted-foreground);">' + escapeHtml(p.nextAction) + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  /* ── 6. 渲染移动端纵向流 ─────────────────────────────────── */
+  function renderMobileFlow() {
+    const order = [
+      { id: 'user', arrow: '手机随时下达调研 / 收藏链接；云端工作台签发单向回执' },
+      { id: 'secretary', arrow: 'sync.py v1.5（每 6h）拉回 1 条视频 + 2 份调研报告' },
+      { id: 'brain', arrow: '决策脑写工单 / 控并发锁 (1/1) / 黑盒验收' },
+      { id: 'dev_main', arrow: state.subagentMode === 'swarm' ? '大工单展开：coder + tester + reviewer 并行' : '日常单兵直出（子 Agent 池待命）' },
+      { id: 'subagents', arrow: '沉淀规则与总结 → 双级门禁入库' },
+      { id: 'kb', arrow: '' }
+    ];
+
+    mobileList.innerHTML = order.map(function (item) {
+      const n = NODES[item.id];
+      const isSel = state.selectedType === 'node' && state.selectedId === item.id;
+      const arrowHtml = item.arrow
+        ? '<div class="mobile-arrow"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><span>' + escapeHtml(item.arrow) + '</span></div>'
+        : '';
+      return (
+        '<button type="button" class="mobile-node-card ' + (isSel ? 'selected' : '') + '" data-mobile-node="' + item.id + '">' +
+          '<div class="node-top">' +
+            '<span class="node-title">' + escapeHtml(n.title) + '</span>' +
+            '<span class="pill ' + n.badgeClass + '">' + escapeHtml(n.badgeText) + '</span>' +
+          '</div>' +
+          '<div style="font-size:12px;color:var(--muted-foreground);">' + escapeHtml(n.summary) + '</div>' +
+        '</button>' +
+        arrowHtml
+      );
+    }).join('');
+  }
+
+  /* ── 7. 渲染右侧检查器 ───────────────────────────────────── */
+  function renderInspector() {
+    if (state.selectedType === 'project') {
+      const p = PROJECTS.find(function (x) { return x.id === state.selectedId; }) || PROJECTS[0];
+      inspCategory.textContent = '项目追踪 · ' + p.priority;
+      inspTitle.textContent = p.name;
+      inspBadge.className = 'pill ' + p.statusCls;
+      inspBadge.textContent = p.statusText;
+      inspPrimaryBtn.textContent = '复制项目目录';
+      inspPrimaryBtn.dataset.action = 'copy';
+      inspPrimaryBtn.dataset.payload = p.repo;
+
+      inspBody.innerHTML =
+        '<div class="inspector-section">' +
+          '<div class="inspector-label">流转现状</div>' +
+          '<div class="kv-box">' +
+            '<div class="kv-row"><span class="kv-key">当前所在节点</span><span class="kv-val">' + escapeHtml(p.whereLabel) + '</span></div>' +
+            '<div class="kv-row"><span class="kv-key">状态机代码</span><span class="kv-val mono">' + escapeHtml(p.status) + '</span></div>' +
+            '<div class="kv-row"><span class="kv-key">开发 / 资料仓</span><span class="kv-val mono">' + escapeHtml(p.repo) + '</span></div>' +
+            '<div class="kv-row"><span class="kv-key">复盘止损节点</span><span class="kv-val mono">' + escapeHtml(p.reviewDate) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="inspector-section">' +
+          '<div class="inspector-label">唯一允许的下一步动作</div>' +
+          '<div class="item-row"><div style="font-weight:500;">' + escapeHtml(p.nextAction) + '</div></div>' +
+        '</div>' +
+        '<div class="inspector-section">' +
+          '<div class="inspector-label">禁止红线（Red Line）</div>' +
+          '<div class="item-row warn"><div style="font-weight:500;">' + escapeHtml(p.redLine) + '</div></div>' +
+        '</div>';
+      return;
+    }
+
+    const n = NODES[state.selectedId] || NODES.brain;
+    inspCategory.textContent = n.category;
+    inspTitle.textContent = n.title;
+    inspBadge.className = 'pill ' + n.badgeClass;
+    inspBadge.textContent = n.badgeText;
+    inspPrimaryBtn.textContent = n.primaryLabel;
+
+    if (n.id === 'subagents') {
+      inspPrimaryBtn.dataset.action = 'toggle-swarm';
+      inspPrimaryBtn.dataset.payload = '';
+    } else if (n.id === 'sub_coder' || n.id === 'sub_tester' || n.id === 'sub_reviewer') {
+      inspPrimaryBtn.dataset.action = 'to-solo';
+      inspPrimaryBtn.dataset.payload = '';
+    } else {
+      inspPrimaryBtn.dataset.action = 'copy';
+      inspPrimaryBtn.dataset.payload = n.cmd;
+    }
+
+    const kvHtml = n.kv.map(function (row) {
+      return '<div class="kv-row"><span class="kv-key">' + escapeHtml(row.k) + '</span><span class="kv-val mono">' + escapeHtml(row.v) + '</span></div>';
+    }).join('');
+
+    const itemsHtml = n.items.map(function (it) {
+      return (
+        '<div class="item-row ' + (it.warn ? 'warn' : '') + '">' +
+          '<div class="item-row-top">' +
+            '<span>' + escapeHtml(it.title) + '</span>' +
+            '<span class="pill ' + it.tagCls + '">' + escapeHtml(it.tag) + '</span>' +
+          '</div>' +
+          '<div style="color:var(--muted-foreground);">' + escapeHtml(it.desc) + '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    inspBody.innerHTML =
+      '<div class="inspector-section">' +
+        '<div style="font-size:13px;color:var(--muted-foreground);">' + escapeHtml(n.summary) + '</div>' +
+      '</div>' +
+      '<div class="inspector-section">' +
+        '<div class="inspector-label">实时参数</div>' +
+        '<div class="kv-box">' + kvHtml + '</div>' +
+      '</div>' +
+      '<div class="inspector-section">' +
+        '<div class="inspector-label">' + escapeHtml(n.itemsTitle) + '</div>' +
+        '<div class="item-list">' + itemsHtml + '</div>' +
+      '</div>' +
+      '<div class="inspector-section">' +
+        '<div class="inspector-label">关联入口 / 命令</div>' +
+        '<div class="code-snippet mono">' + escapeHtml(n.cmd) + '</div>' +
+      '</div>';
+  }
+
+  /* ── 8. 更新拓扑高亮、子 Agent 展开与视觉状态 ───────────── */
+  function syncTopologyVisuals() {
+    /* 视图切换 */
+    if (state.view === 'desktop') {
+      desktopWrap.style.display = 'block';
+      mobileWrap.classList.remove('show');
+    } else {
+      desktopWrap.style.display = 'none';
+      mobileWrap.classList.add('show');
+    }
+    document.getElementById('view-desktop-btn').classList.toggle('active', state.view === 'desktop');
+    document.getElementById('view-mobile-btn').classList.toggle('active', state.view === 'mobile');
+
+    /* 子 Agent 展开态 */
+    const isSwarm = state.subagentMode === 'swarm';
+    stageEl.classList.toggle('expanded-subagents', isSwarm);
+    svgEl.setAttribute('viewBox', isSwarm ? '0 0 1000 804' : '0 0 1000 724');
+    layer4Band.style.height = isSwarm ? '194px' : '118px';
+    document.getElementById('mode-solo-btn').classList.toggle('active', !isSwarm);
+    document.getElementById('mode-swarm-btn').classList.toggle('active', isSwarm);
+
+    const subBadge = document.getElementById('badge-dev-sub');
+    subBadge.textContent = isSwarm ? '并行派发：coder / tester / reviewer（用完即毁）' : '大工单按需派发（当前待命）';
+    subBadge.classList.toggle('highlighted', isSwarm);
+
+    /* 计算当前被项目聚焦的节点与连线 */
+    let activeNodes = null;
+    let activeEdges = null;
+    let activeBadges = null;
+    if (state.projectFilter !== 'all') {
+      const matched = PROJECTS.filter(function (p) {
+        return p.id === state.projectFilter || p.filterKey === state.projectFilter;
+      });
+      activeNodes = new Set();
+      activeEdges = new Set();
+      activeBadges = new Set();
+      matched.forEach(function (p) {
+        p.pathNodes.forEach(function (nid) { activeNodes.add(nid); });
+        p.pathEdges.forEach(function (eid) { activeEdges.add(eid); });
+        p.pathBadges.forEach(function (bid) { activeBadges.add(bid); });
+      });
+    }
+
+    /* 更新节点高亮 */
+    document.querySelectorAll('[data-node]').forEach(function (el) {
+      const nid = el.getAttribute('data-node');
+      const isSelected = state.selectedType === 'node' && state.selectedId === nid;
+      el.classList.toggle('selected', isSelected);
+
+      if (activeNodes) {
+        const isInPath = activeNodes.has(nid) || (isSwarm && nid.indexOf('sub_') === 0 && activeNodes.has('dev_main'));
+        el.classList.toggle('path-active', isInPath);
+        el.classList.toggle('dimmed', !isInPath);
+      } else {
+        el.classList.remove('path-active', 'dimmed');
+      }
+    });
+
+    /* 更新连线高亮 */
+    document.querySelectorAll('.edge-path').forEach(function (pathEl) {
+      const eid = pathEl.id;
+      const isSubEdge = eid.indexOf('edge-dev-sub') === 0;
+      let hi = false;
+      let dim = false;
+
+      if (isSwarm && isSubEdge) {
+        hi = true;
+      }
+      if (activeEdges) {
+        if (activeEdges.has(eid) || (isSwarm && isSubEdge && activeNodes.has('dev_main'))) {
+          hi = true;
+        } else {
+          dim = true;
+        }
+      }
+
+      pathEl.classList.toggle('highlighted', hi);
+      pathEl.classList.toggle('flowing', hi);
+      pathEl.classList.toggle('dimmed', dim);
+
+      if (hi) {
+        pathEl.setAttribute('marker-end', 'url(#arrow-brand)');
+        if (pathEl.hasAttribute('marker-start')) pathEl.setAttribute('marker-start', 'url(#arrow-brand)');
+      } else if (pathEl.classList.contains('warn-edge')) {
+        pathEl.setAttribute('marker-end', 'url(#arrow-warn)');
+      } else {
+        pathEl.setAttribute('marker-end', 'url(#arrow-muted)');
+        if (pathEl.hasAttribute('marker-start')) pathEl.setAttribute('marker-start', 'url(#arrow-muted)');
+      }
+    });
+
+    /* 更新路径徽标 */
+    document.querySelectorAll('.edge-badge').forEach(function (b) {
+      if (b.id === 'badge-dev-sub') {
+        b.classList.toggle('dimmed', Boolean(activeNodes && !activeNodes.has('dev_main')));
+        return;
+      }
+      if (activeBadges) {
+        const inB = activeBadges.has(b.id);
+        b.classList.toggle('highlighted', inB);
+        b.classList.toggle('dimmed', !inB);
+      } else {
+        b.classList.remove('highlighted', 'dimmed');
+      }
+    });
+
+    /* 更新筛选条状态 */
+    document.querySelectorAll('[data-project-filter]').forEach(function (btn) {
+      const f = btn.getAttribute('data-project-filter');
+      btn.classList.toggle('active', f === state.projectFilter);
+    });
+
+    renderProjectTable();
+    renderMobileFlow();
+    renderInspector();
+  }
+
+  /* ── 9. 事件绑定 ─────────────────────────────────────────── */
+  document.addEventListener('click', function (e) {
+    const nodeBtn = e.target.closest('[data-node]');
+    if (nodeBtn) {
+      state.selectedType = 'node';
+      state.selectedId = nodeBtn.getAttribute('data-node');
+      syncTopologyVisuals();
+      return;
+    }
+
+    const mobileNodeBtn = e.target.closest('[data-mobile-node]');
+    if (mobileNodeBtn) {
+      state.selectedType = 'node';
+      state.selectedId = mobileNodeBtn.getAttribute('data-mobile-node');
+      syncTopologyVisuals();
+      return;
+    }
+
+    const selNodeAttr = e.target.closest('[data-select-node]');
+    if (selNodeAttr) {
+      state.selectedType = 'node';
+      state.selectedId = selNodeAttr.getAttribute('data-select-node');
+      syncTopologyVisuals();
+      return;
+    }
+
+    const focusProjBtn = e.target.closest('[data-focus-project]');
+    if (focusProjBtn) {
+      const pid = focusProjBtn.getAttribute('data-focus-project');
+      state.projectFilter = pid;
+      state.selectedType = 'project';
+      state.selectedId = pid;
+      syncTopologyVisuals();
+      return;
+    }
+
+    const filterBtn = e.target.closest('[data-project-filter]');
+    if (filterBtn) {
+      const key = filterBtn.getAttribute('data-project-filter');
+      state.projectFilter = key;
+      if (key === 'all') {
+        state.selectedType = 'node';
+        state.selectedId = 'brain';
+      } else {
+        const firstProj = PROJECTS.find(function (p) { return p.id === key || p.filterKey === key; });
+        if (firstProj) {
+          state.selectedType = 'project';
+          state.selectedId = firstProj.id;
+        }
+      }
+      syncTopologyVisuals();
+      return;
+    }
+
+    const projRow = e.target.closest('tr[data-project-id]');
+    if (projRow) {
+      const pid = projRow.getAttribute('data-project-id');
+      const proj = PROJECTS.find(function (p) { return p.id === pid; });
+      if (proj) {
+        state.projectFilter = proj.filterKey;
+        state.selectedType = 'project';
+        state.selectedId = proj.id;
+        syncTopologyVisuals();
+      }
+      return;
+    }
+
+    const navToast = e.target.closest('[data-nav-toast]');
+    if (navToast) {
+      showToast(navToast.getAttribute('data-nav-toast'));
+    }
+  });
+
+  document.getElementById('view-desktop-btn').addEventListener('click', function () {
+    state.view = 'desktop';
+    syncTopologyVisuals();
+  });
+  document.getElementById('view-mobile-btn').addEventListener('click', function () {
+    state.view = 'mobile';
+    syncTopologyVisuals();
+  });
+
+  document.getElementById('mode-solo-btn').addEventListener('click', function () {
+    state.subagentMode = 'solo';
+    if (state.selectedId.indexOf('sub_') === 0) state.selectedId = 'subagents';
+    syncTopologyVisuals();
+    showToast('已切回「日常单兵模式」：子 Agent 池待命，零传话重读税');
+  });
+  document.getElementById('mode-swarm-btn').addEventListener('click', function () {
+    state.subagentMode = 'swarm';
+    state.selectedType = 'node';
+    state.selectedId = 'sub_coder';
+    syncTopologyVisuals();
+    showToast('已切至「大工单演示模式」：展开 coder / tester / reviewer 三个短命子 Agent');
+  });
+
+  document.getElementById('theme-toggle-btn').addEventListener('click', function () {
+    state.dark = !state.dark;
+    document.documentElement.classList.toggle('dark', state.dark);
+    document.getElementById('theme-toggle-text').textContent = state.dark ? '亮色' : '深色';
+  });
+
+  document.getElementById('global-stop-btn').addEventListener('click', function () {
+    state.globalStop = !state.globalStop;
+    const dot = document.getElementById('global-stop-dot');
+    const txt = document.getElementById('global-stop-text');
+    dot.className = 'dot ' + (state.globalStop ? 'dot-destructive' : 'dot-success');
+    txt.textContent = state.globalStop ? '急停：已触发' : '急停：关闭';
+    showToast(state.globalStop ? '模拟急停开启：所有自动开发工单将立即暂停' : '急停已解除：恢复正常调度');
+  });
+
+  document.getElementById('toast-close').addEventListener('click', function () {
+    toastBar.classList.remove('show');
+  });
+
+  inspPrimaryBtn.addEventListener('click', function () {
+    const act = inspPrimaryBtn.dataset.action;
+    const payload = inspPrimaryBtn.dataset.payload || '';
+    if (act === 'toggle-swarm') {
+      state.subagentMode = 'swarm';
+      state.selectedType = 'node';
+      state.selectedId = 'sub_coder';
+      syncTopologyVisuals();
+      showToast('已展开大工单短命子 Agent 并行视图');
+      return;
+    }
+    if (act === 'to-solo') {
+      state.subagentMode = 'solo';
+      state.selectedType = 'node';
+      state.selectedId = 'subagents';
+      syncTopologyVisuals();
+      showToast('已收起短命子 Agent，回到日常单兵模式');
+      return;
+    }
+    if (navigator.clipboard && payload) {
+      navigator.clipboard.writeText(payload).then(function () {
+        showToast('已复制到剪贴板：' + payload);
+      }, function () {
+        showToast('快捷信息：' + payload);
+      });
+    } else {
+      showToast('快捷信息：' + payload);
+    }
+  });
+
+  inspSecondaryBtn.addEventListener('click', function () {
+    state.projectFilter = 'all';
+    state.selectedType = 'node';
+    state.selectedId = 'brain';
+    syncTopologyVisuals();
+    showToast('已重置为全部系统链路视图');
+  });
+
+  /* 初始渲染 */
+  syncTopologyVisuals();
+})();
+</script>
+</body>
+</html>

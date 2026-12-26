@@ -1,0 +1,213 @@
+/* ============================================================
+   L1 设计变量 · Design Tokens（v2.0 · 方案 A：Vercel / Linear 冷静工程风）
+   ------------------------------------------------------------
+   标准：shadcn/ui 语义命名（oklch）+ 表面分层 + 4 套柔和状态色 + 完整亮/暗模式
+   升级日期：2026-12-09（拍板选定方案 A，全工作区桌面端统一基线）
+   用法：本文件内容合并进工程的 app/globals.css，
+        页面与组件只用语义 token，严禁手写 hex / rgb / hsl 字面量。
+   ============================================================ */
+
+:root {
+  --radius: 0.625rem;
+
+  /* ── 表面分层（微冷灰桌面 + 纯白浮卡）─────────────────── */
+  --background: oklch(0.974 0.003 255);          /* 桌面画布底色（微冷灰，托出纯白浮卡） */
+  --foreground: oklch(0.175 0.012 260);          /* 主文字（深石墨） */
+  --card: oklch(1 0 0);                          /* 纯白浮卡 */
+  --card-foreground: oklch(0.175 0.012 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.175 0.012 260);
+
+  /* ── 主按钮与中性层（冷静石墨黑 + 轻冷灰）───────────────── */
+  --primary: oklch(0.200 0.012 260);             /* 主操作按钮：深石墨黑 */
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.955 0.004 255);           /* 弱表面 / 次级胶囊底 */
+  --secondary-foreground: oklch(0.215 0.012 260);
+  --muted: oklch(0.955 0.004 255);               /* 嵌套灰底（表头 / 代码块 / 次级面板） */
+  --muted-foreground: oklch(0.495 0.015 260);    /* 辅助说明文字 */
+  --accent: oklch(0.945 0.008 255);              /* 悬停态底色 */
+  --accent-foreground: oklch(0.175 0.012 260);
+
+  /* ── 克制品牌焦点色（Cobalt 钴蓝：选中指示条 / 活跃导航 / 焦点环 / 进度） */
+  --brand: oklch(0.546 0.215 262.8);
+  --brand-soft: oklch(0.962 0.018 258);
+  --brand-border: oklch(0.865 0.055 258);
+  --brand-foreground: oklch(0.455 0.195 262.8);
+
+  /* ── 边框与输入 ─────────────────────────────────────── */
+  --border: oklch(0.905 0.006 255);
+  --border-strong: oklch(0.835 0.010 255);
+  --input: oklch(0.875 0.008 255);
+  --ring: oklch(0.546 0.215 262.8 / 0.45);
+
+  /* ── 4 套低饱和柔和语义状态色（告别全黑圆点）─────────────── */
+  --success: oklch(0.627 0.170 156);
+  --success-soft: oklch(0.968 0.025 156);
+  --success-border: oklch(0.875 0.068 156);
+  --success-foreground: oklch(0.435 0.125 156);
+
+  --warning: oklch(0.735 0.165 72);
+  --warning-soft: oklch(0.975 0.028 84);
+  --warning-border: oklch(0.895 0.075 82);
+  --warning-foreground: oklch(0.495 0.135 58);
+
+  --destructive: oklch(0.577 0.220 27.3);
+  --destructive-soft: oklch(0.968 0.020 25);
+  --destructive-border: oklch(0.885 0.065 25);
+  --destructive-foreground: oklch(0.475 0.190 27.3);
+
+  --info: oklch(0.585 0.195 258);
+  --info-soft: oklch(0.962 0.018 258);
+  --info-border: oklch(0.865 0.055 258);
+  --info-foreground: oklch(0.455 0.185 260);
+
+  /* ── Diff / 代码审查语义位 ────────────────────────────── */
+  --diff-add-bg: oklch(0.968 0.025 156);
+  --diff-add-fg: oklch(0.385 0.115 156);
+  --diff-del-bg: oklch(0.968 0.020 25);
+  --diff-del-fg: oklch(0.445 0.175 27);
+
+  /* ── 极轻阴影阶梯（浮卡微抬升，禁重投影）───────────────── */
+  --shadow-card: 0 1px 2px oklch(0.18 0.015 255 / 0.06), 0 1px 1px oklch(0.18 0.015 255 / 0.03);
+  --shadow-popover: 0 8px 24px oklch(0.18 0.015 255 / 0.10), 0 2px 6px oklch(0.18 0.015 255 / 0.05);
+
+  /* ── 数据可视化：克制单系色阶（禁用彩虹色与渐变）────────── */
+  --chart-1: oklch(0.546 0.215 262.8);           /* 主系列：克制钴蓝 */
+  --chart-2: oklch(0.555 0.025 255);             /* 对照系列：冷静石板灰 */
+  --chart-3: oklch(0.627 0.170 156);             /* 正向系列：低饱和松绿 */
+  --chart-4: oklch(0.735 0.165 72);              /* 提醒系列：低饱和琥珀 */
+  --chart-5: oklch(0.620 0.115 225);             /* 辅助系列：浅青蓝 */
+}
+
+/* ── 深色模式（Dark Mode · 冷静石墨夜间工作台）─────────────── */
+.dark {
+  --background: oklch(0.155 0.010 260);
+  --foreground: oklch(0.955 0.005 255);
+  --card: oklch(0.200 0.012 260);
+  --card-foreground: oklch(0.955 0.005 255);
+  --popover: oklch(0.225 0.014 260);
+  --popover-foreground: oklch(0.955 0.005 255);
+
+  --primary: oklch(0.955 0.005 255);
+  --primary-foreground: oklch(0.155 0.010 260);
+  --secondary: oklch(0.245 0.014 260);
+  --secondary-foreground: oklch(0.935 0.006 255);
+  --muted: oklch(0.245 0.014 260);
+  --muted-foreground: oklch(0.695 0.018 258);
+  --accent: oklch(0.275 0.016 260);
+  --accent-foreground: oklch(0.955 0.005 255);
+
+  --brand: oklch(0.707 0.165 254.6);
+  --brand-soft: oklch(0.546 0.215 262.8 / 0.16);
+  --brand-border: oklch(0.707 0.165 254.6 / 0.36);
+  --brand-foreground: oklch(0.810 0.115 254);
+
+  --border: oklch(0.285 0.015 260);
+  --border-strong: oklch(0.355 0.018 260);
+  --input: oklch(0.305 0.016 260);
+  --ring: oklch(0.707 0.165 254.6 / 0.50);
+
+  --success: oklch(0.725 0.155 156);
+  --success-soft: oklch(0.627 0.170 156 / 0.15);
+  --success-border: oklch(0.725 0.155 156 / 0.34);
+  --success-foreground: oklch(0.845 0.115 156);
+
+  --warning: oklch(0.785 0.150 78);
+  --warning-soft: oklch(0.735 0.165 72 / 0.15);
+  --warning-border: oklch(0.785 0.150 78 / 0.34);
+  --warning-foreground: oklch(0.865 0.110 82);
+
+  --destructive: oklch(0.685 0.195 25);
+  --destructive-soft: oklch(0.577 0.220 27.3 / 0.16);
+  --destructive-border: oklch(0.685 0.195 25 / 0.36);
+  --destructive-foreground: oklch(0.825 0.130 25);
+
+  --info: oklch(0.707 0.165 254.6);
+  --info-soft: oklch(0.546 0.215 262.8 / 0.16);
+  --info-border: oklch(0.707 0.165 254.6 / 0.36);
+  --info-foreground: oklch(0.810 0.115 254);
+
+  --diff-add-bg: oklch(0.627 0.170 156 / 0.14);
+  --diff-add-fg: oklch(0.845 0.115 156);
+  --diff-del-bg: oklch(0.577 0.220 27.3 / 0.15);
+  --diff-del-fg: oklch(0.825 0.130 25);
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.35);
+  --shadow-popover: 0 10px 28px oklch(0 0 0 / 0.50);
+
+  --chart-1: oklch(0.707 0.165 254.6);
+  --chart-2: oklch(0.565 0.025 258);
+  --chart-3: oklch(0.725 0.155 156);
+  --chart-4: oklch(0.785 0.150 78);
+  --chart-5: oklch(0.695 0.125 225);
+}
+
+/* Tailwind v4：把全部 token 暴露为语义工具类 */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-border: var(--brand-border);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-border: var(--destructive-border);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-popover: var(--shadow-popover);
+}
+
+/* 通用成品级表面与 Diff 语义辅助类（纯引用 token，零颜色字面量） */
+.surface-card {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+.diff-line-add {
+  background-color: var(--diff-add-bg);
+  color: var(--diff-add-fg);
+}
+.diff-line-del {
+  background-color: var(--diff-del-bg);
+  color: var(--diff-del-fg);
+}
