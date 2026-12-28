@@ -30,6 +30,46 @@ DEFAULT_BUDGET = 0.04
 UA = 'WBResearchFetch/1.0'
 
 PLATFORM_SPECS = {
+    'upwork': {
+        'label': 'Upwork',
+        'search_path': '/v1/upwork/jobs/search',
+        'comments_path': None,
+        'extra_params': {'limit': 10},
+        'max_price': 0.005,
+        'url_tpl': 'https://www.upwork.com/jobs/{id}',
+    },
+    'reddit_sub': {
+        'label': 'Reddit子版',
+        'search_path': '/v1/reddit/subreddits/posts/search',
+        'comments_path': None,
+        'extra_params': {'sort': 'latest', 'limit': 10},
+        'max_price': 0.005,
+        'url_tpl': 'https://www.reddit.com/comments/{id}',
+    },
+    'x': {
+        'label': 'X',
+        'search_path': '/v1/x/posts/search',
+        'comments_path': None,
+        'extra_params': {'sort': 'latest', 'limit': 10},
+        'max_price': 0.005,
+        'url_tpl': 'https://x.com/i/web/status/{id}',
+    },
+    'google_search': {
+        'label': 'Google',
+        'search_path': '/v1/google_search/results/search',
+        'comments_path': None,
+        'extra_params': {'limit': 10},
+        'max_price': 0.005,
+        'url_tpl': '{id}',
+    },
+    'xiaohongshu': {
+        'label': '小红书',
+        'search_path': '/v1/xiaohongshu/notes/search',
+        'comments_path': None,
+        'extra_params': {'sort': 'latest', 'published_within': 'week'},
+        'max_price': 0.02,
+        'url_tpl': 'https://www.xiaohongshu.com/explore/{id}',
+    },
     'zhihu': {
         'label': '知乎',
         'search_path': '/v1/zhihu/posts/search',
@@ -140,28 +180,59 @@ def _http_get_json(url: str, params: dict, headers: dict, timeout: int = 35) -> 
 
 
 def _extract_items(data: dict) -> list:
-    items = pick(data, 'data.items', 'data.posts', 'data.comments', 'data.videos', 'data.item', 'data', default=[])
+    items = pick(
+        data,
+        'data.items', 'data.jobs', 'data.results', 'data.organic_results',
+        'data.posts', 'data.comments', 'data.videos', 'data.item', 'data',
+        default=[],
+    )
     if isinstance(items, dict):
-        inner = items.get('items') or items.get('posts') or items.get('comments') or items.get('videos')
+        inner = (
+            items.get('items') or items.get('jobs') or items.get('results')
+            or items.get('organic_results') or items.get('posts')
+            or items.get('comments') or items.get('videos')
+        )
         return inner if isinstance(inner, list) else [items]
     return items if isinstance(items, list) else []
 
 
 def _normalize_item(platform: str, raw: dict) -> dict:
     spec = PLATFORM_SPECS[platform]
-    item_id = str(pick(raw, 'id', 'video_id', 'post_id', 'answer_id', 'question_id', 'native_id', default='')).strip()
-    title = clean_text(pick(raw, 'title', 'question.title', 'question_title', 'headline', default=''), 140)
-    body = clean_text(pick(raw, 'text', 'content', 'excerpt', 'body', 'selftext', 'description', 'snippet', default=''), 320)
-    author = clean_text(pick(raw, 'author.name', 'author.username', 'author_name', 'author', 'channel.name', 'user.username', default=''), 60)
+    item_id = str(pick(raw, 'id', 'job_id', 'video_id', 'post_id', 'answer_id', 'question_id', 'native_id', 'url', 'link', default='')).strip()
+    title = clean_text(pick(raw, 'title', 'question.title', 'question_title', 'headline', 'name', default=''), 160)
+    body = clean_text(pick(raw, 'text', 'description', 'content', 'excerpt', 'body', 'selftext', 'snippet', default=''), 480)
+    # Enrich Upwork job snippet with explicit budget / hourly rate / skills if present
+    if platform == 'upwork':
+        extra_bits = []
+        ctype = pick(raw, 'contract_type', 'type', default='')
+        budget = pick(raw, 'budget.amount', 'budget', 'amount', 'fixed_budget', default='')
+        rate_min = pick(raw, 'hourly_rate.min', 'hourly_budget.min', 'hourly_min', default='')
+        rate_max = pick(raw, 'hourly_rate.max', 'hourly_budget.max', 'hourly_max', default='')
+        skills = raw.get('skills') or []
+        if ctype:
+            extra_bits.append(f'type={ctype}')
+        if budget not in ('', None, {}):
+            extra_bits.append(f'budget={budget}')
+        if rate_min or rate_max:
+            extra_bits.append(f'hourly=${rate_min}-${rate_max}')
+        if isinstance(skills, list) and skills:
+            sk_str = ', '.join(str(s.get('name') if isinstance(s, dict) else s) for s in skills[:6])
+            if sk_str:
+                extra_bits.append(f'skills=[{sk_str}]')
+        if extra_bits:
+            body = clean_text(' | '.join(extra_bits) + ' — ' + body, 520)
+    author = clean_text(pick(raw, 'author.username', 'author.name', 'author_name', 'author', 'client.country', 'channel.name', 'user.username', 'displayed_link', 'domain', default=''), 60)
     url = str(pick(raw, 'url', 'permalink', 'link', default='')).strip()
     if url.startswith('/'):
-        if platform == 'reddit':
+        if platform in ('reddit', 'reddit_sub'):
             url = 'https://www.reddit.com' + url
         elif platform == 'zhihu':
             url = 'https://www.zhihu.com' + url
+        elif platform == 'upwork':
+            url = 'https://www.upwork.com' + url
     if not url and item_id:
         url = spec['url_tpl'].format(id=item_id)
-    published = str(pick(raw, 'published_at', 'created_at', 'created_time', 'updated_at', default=''))[:19]
+    published = str(pick(raw, 'published_at', 'created_at', 'created_time', 'posted_at', 'date', 'updated_at', default=''))[:19]
     likes = pick(raw, 'metrics.likes', 'metrics.upvotes', 'metrics.voteup_count', 'voteup_count', 'likes', 'score', default='')
     comments = pick(raw, 'metrics.comments', 'metrics.comment_count', 'comment_count', 'num_comments', default='')
     views = pick(raw, 'metrics.views', 'views', default='')
@@ -185,6 +256,7 @@ def fetch_evidence(
     budget: float = DEFAULT_BUDGET,
     max_per_platform: int = 8,
     with_comments: bool = False,
+    extra_params_override: dict | None = None,
     api_key: str | None = None,
     http_get=_http_get_json,
 ) -> dict:
@@ -204,15 +276,15 @@ def fetch_evidence(
     errors = []
     results = []
 
-    def _call(path: str, params: dict, tag: str):
+    def _call(path: str, params: dict, tag: str, price_cap: float = DX_PRICE_CAP):
         nonlocal spent, balance_after, calls
-        if spent + DX_PRICE_CAP > limit + 1e-9:
+        if spent + price_cap > limit + 1e-9:
             errors.append(f'预算上限拦截（已花 ${spent:.4f} / 上限 ${limit:.4f}），跳过 {path}')
             return []
         idem = 'dx-' + hashlib.sha1(f'{tag}:{path}:{json.dumps(params, sort_keys=True, ensure_ascii=False)}'.encode('utf-8')).hexdigest()[:20]
         headers = {
             'Authorization': f'Bearer {key}',
-            'X-Max-Price': str(DX_PRICE_CAP),
+            'X-Max-Price': str(price_cap),
             'Idempotency-Key': idem,
             'User-Agent': UA,
         }
@@ -246,8 +318,11 @@ def fetch_evidence(
         if not spec:
             continue
         params = dict(spec.get('extra_params') or {})
+        if extra_params_override:
+            params.update(extra_params_override)
         params['query'] = clean_q
-        raw_items = _call(spec['search_path'], params, f'{pf}.search')
+        pf_cap = float(spec.get('max_price') or DX_PRICE_CAP)
+        raw_items = _call(spec['search_path'], params, f'{pf}.search', price_cap=pf_cap)
         normed = []
         for r in raw_items[:max_per_platform]:
             if isinstance(r, dict):
