@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-tools/geo_visibility_check.py — 多引擎 AI 搜索 GEO 可见度实测体检脚本（v1.0）
+tools/geo_visibility_check.py — 多引擎 AI 搜索 GEO 可见度与提问量实测脚本（v2.0）
 
-通过 DataXAPI 官方异步 AI 问答接口（POST 202 + 免费轮询 GET /v1/jobs/{id}），
-以极低成本（全套约 $0.03–$0.05）实测我们的产品/作品站在主流 AI 搜索引擎中的：
+通过 DataXAPI 官方 AI 问答与提问量接口（POST 202 异步 + 免费轮询 GET /v1/jobs/{id}，同步 200 亦兼容），
+以极低成本实测我们的产品/作品站在主流 AI 搜索引擎中的：
   1. 品牌/产品词是否被提及（Mention Hit）
   2. 官方域名/仓库链接是否被直接引用（Citation Hit）
   3. 当前被 AI 推荐的 Top 竞品是谁（用于反向优化 GEO 锚点与对比页）
+  4. 批量查询英文关键词在 AI 助手中的月度提问量估算（POST /v1/ai_search/keywords/volume/get）
 
-支持引擎：
-  - 海外：chatgpt ($0.00216), gemini ($0.0027), perplexity ($0.00384)
-  - 国内：doubao ($0.0075), deepseek ($0.00768), zhihu_zhida ($0.00918)
+支持 15 个高性价比引擎：
+  - 海外 8 家：bing_copilot ($0.00156), google_ai_overviews ($0.00192), chatgpt ($0.00216),
+               gemini ($0.0027), google_ai_mode ($0.00372), perplexity ($0.00384),
+               grok ($0.00522), claude ($0.00936)
+  - 国内 7 家：ernie ($0.00252), doubao ($0.0075), qwen ($0.0075), baidu_ai ($0.0075),
+               deepseek ($0.00768), zhihu_zhida ($0.00918), yuanbao ($0.02292, 抓公众号/腾讯生态)
 
-零第三方依赖（纯 Python 3 标准库），双层预算熔断（X-Max-Price + --budget 硬封顶 $0.10）。
+零第三方依赖（纯 Python 3 标准库），双层预算熔断（X-Max-Price + --budget 硬封顶 $0.12）。
 """
 from __future__ import annotations
 
@@ -33,13 +37,31 @@ from pathlib import Path
 from typing import Any
 
 DX_BASE = "https://api.dataxapi.com"
-DEFAULT_BUDGET = 0.05
-HARD_BUDGET_CEILING = 0.10
-UA = "WBGeoAudit/1.0"
+DEFAULT_BUDGET = 0.06
+HARD_BUDGET_CEILING = 0.12
+UA = "WBGeoAudit/2.0"
 
 ENGINE_SPECS: dict[str, dict[str, Any]] = {
+    # --- 海外高性价比 GEO 引擎 ---
+    "bing_copilot": {
+        "label": "Bing Copilot Search",
+        "region": "global",
+        "path": "/v1/bing/copilot_search/get",
+        "est_price": 0.00156,
+        "max_price": 0.004,
+        "extra_body": {},
+    },
+    "google_ai_overviews": {
+        "label": "Google AI Overviews",
+        "region": "global",
+        "path": "/v1/google_search/ai_overviews/get",
+        "est_price": 0.00192,
+        "max_price": 0.004,
+        "extra_body": {"country": "US"},
+    },
     "chatgpt": {
         "label": "ChatGPT",
+        "region": "global",
         "path": "/v1/chatgpt/answers/get",
         "est_price": 0.00216,
         "max_price": 0.005,
@@ -47,27 +69,80 @@ ENGINE_SPECS: dict[str, dict[str, Any]] = {
     },
     "gemini": {
         "label": "Gemini",
+        "region": "global",
         "path": "/v1/gemini/answers/get",
         "est_price": 0.0027,
         "max_price": 0.005,
         "extra_body": {"country": "US"},
     },
+    "google_ai_mode": {
+        "label": "Google AI Mode",
+        "region": "global",
+        "path": "/v1/google_search/ai_mode/get",
+        "est_price": 0.00372,
+        "max_price": 0.006,
+        "extra_body": {"country": "US"},
+    },
     "perplexity": {
         "label": "Perplexity",
+        "region": "global",
         "path": "/v1/perplexity/answers/get",
         "est_price": 0.00384,
         "max_price": 0.006,
         "extra_body": {"country": "US"},
     },
+    "grok": {
+        "label": "Grok Web",
+        "region": "global",
+        "path": "/v1/grok/answers/get",
+        "est_price": 0.00522,
+        "max_price": 0.008,
+        "extra_body": {"country": "US"},
+    },
+    "claude": {
+        "label": "Claude Web",
+        "region": "global",
+        "path": "/v1/claude/web/answers/get",
+        "est_price": 0.00936,
+        "max_price": 0.012,
+        "extra_body": {"country": "US"},
+    },
+    # --- 国内 GEO 引擎 ---
+    "ernie": {
+        "label": "文心 ERNIE",
+        "region": "cn",
+        "path": "/v1/ernie/answers/get",
+        "est_price": 0.00252,
+        "max_price": 0.005,
+        "extra_body": {},
+    },
     "doubao": {
         "label": "豆包 (Doubao)",
+        "region": "cn",
         "path": "/v1/doubao/answers/get",
+        "est_price": 0.0075,
+        "max_price": 0.01,
+        "extra_body": {},
+    },
+    "qwen": {
+        "label": "通义千问 (Qwen)",
+        "region": "cn",
+        "path": "/v1/qwen/answers/get",
+        "est_price": 0.0075,
+        "max_price": 0.01,
+        "extra_body": {},
+    },
+    "baidu_ai": {
+        "label": "百度 AI 搜索",
+        "region": "cn",
+        "path": "/v1/baidu/answers/get",
         "est_price": 0.0075,
         "max_price": 0.01,
         "extra_body": {},
     },
     "deepseek": {
         "label": "DeepSeek 联网",
+        "region": "cn",
         "path": "/v1/deepseek/answers/get",
         "est_price": 0.00768,
         "max_price": 0.01,
@@ -75,11 +150,43 @@ ENGINE_SPECS: dict[str, dict[str, Any]] = {
     },
     "zhihu_zhida": {
         "label": "知乎直答",
+        "region": "cn",
         "path": "/v1/zhihu/zhida/get",
         "est_price": 0.00918,
         "max_price": 0.012,
         "extra_body": {},
     },
+    "yuanbao": {
+        "label": "腾讯元宝 (Yuanbao)",
+        "region": "cn",
+        "path": "/v1/yuanbao/answers/get",
+        "est_price": 0.02292,
+        "max_price": 0.026,
+        "extra_body": {},
+    },
+}
+
+VOLUME_PRESETS: dict[str, list[str]] = {
+    "rag": [
+        "rag without langchain",
+        "fastapi sse streaming gateway",
+        "private rag open source",
+        "rag table chunking",
+        "rag hallucination evaluation",
+        "vllm fastapi gateway",
+        "qlora finetune qwen",
+        "rag benchmark dataset",
+    ],
+    "overseas_saas": [
+        "character ai alternative",
+        "sillytavern alternative",
+        "ai roleplay browser",
+        "ai fiction writing character",
+        "interactive fiction ai",
+        "zero setup sillytavern",
+        "ai roleplay memory",
+        "character ai memory fix",
+    ],
 }
 
 PRESET_SUITES: dict[str, list[dict[str, Any]]] = {
@@ -89,7 +196,7 @@ PRESET_SUITES: dict[str, list[dict[str, Any]]] = {
             "title": "Example Studio 海外冷启动发现词（无品牌词）",
             "prompt": "What are the best zero-setup browser alternatives to Character.AI for fiction writers who want characters to stay in character without SillyTavern's complex setup?",
             "engines": ["chatgpt", "gemini", "perplexity"],
-            "brand_terms": ["overseas_saas", "lieny studio", "example.com", "example-brand"],
+            "brand_terms": ["overseas_saas", "example studio", "example.com", "example-brand"],
             "domain_terms": ["example.com", "example.org"],
         },
         {
@@ -97,7 +204,7 @@ PRESET_SUITES: dict[str, list[dict[str, Any]]] = {
             "title": "Example Studio 品牌直查（检验是否已被搜索引擎收录）",
             "prompt": "What is Example Studio (example.com) and how does it compare to Character.AI or SillyTavern?",
             "engines": ["chatgpt", "perplexity"],
-            "brand_terms": ["overseas_saas", "lieny studio", "example.com"],
+            "brand_terms": ["overseas_saas", "example studio", "example.com"],
             "domain_terms": ["example.com"],
         },
     ],
@@ -203,7 +310,7 @@ def run_single_engine_check(
     brand_terms: list[str],
     domain_terms: list[str],
     api_key: str,
-    poll_timeout_sec: int = 80,
+    poll_timeout_sec: int = 150,
     http_fn=_http_json,
 ) -> dict[str, Any]:
     spec = ENGINE_SPECS[engine]
@@ -270,11 +377,27 @@ def run_single_engine_check(
             if (job_data or {}).get("status") in ("completed", "partial", "failed"):
                 break
 
-    # Extract billed amount & result payload (may be inline or via item.file.url / item.result)
+    # Extract billed amount & guard against unfinished poll timeout (prevents false mention hits on input prompt!)
     try:
         charged = float((job_data or {}).get("charged") or 0.0)
     except (TypeError, ValueError):
         charged = 0.0
+
+    final_job_status = str((job_data or {}).get("status") or "").lower()
+    if job_id and final_job_status not in ("completed", "partial"):
+        return {
+            "engine": engine,
+            "label": spec["label"],
+            "ok": False,
+            "job_id": job_id,
+            "error": f"poll_timeout_or_incomplete: status={final_job_status or 'unknown'} (可稍后免费 GET /v1/jobs/{job_id} 取回)",
+            "charged_usd": round(charged, 6),
+            "mention_hit": False,
+            "citation_hit": False,
+            "citations": [],
+            "answer_excerpt": "",
+            "elapsed_sec": round(time.perf_counter() - t0, 1),
+        }
 
     result_payload: Any = job_data
     items = (job_data or {}).get("items") or []
@@ -329,6 +452,177 @@ def run_single_engine_check(
         "answer_excerpt": answer_text[:650],
         "elapsed_sec": round(time.perf_counter() - t0, 1),
     }
+
+
+def _extract_volume_rows(payload: Any) -> list[dict[str, Any]]:
+    """Normalize DataXAPI ai_search.keywords.volume.get response into sorted keyword rows."""
+    raw_items: list[Any] = []
+    if isinstance(payload, list):
+        raw_items = payload
+    elif isinstance(payload, dict):
+        data = payload.get("data")
+        if isinstance(data, list):
+            raw_items = data
+        elif isinstance(data, dict):
+            for k in ("items", "keywords", "results", "list"):
+                if isinstance(data.get(k), list):
+                    raw_items = data[k]
+                    break
+        if not raw_items:
+            for k in ("items", "keywords", "results"):
+                if isinstance(payload.get(k), list):
+                    raw_items = payload[k]
+                    break
+    rows: list[dict[str, Any]] = []
+    for it in raw_items:
+        if not isinstance(it, dict):
+            continue
+        kw = str(it.get("keyword") or it.get("term") or it.get("query") or "").strip()
+        vol = it.get("monthly_volume")
+        if vol is None:
+            vol = it.get("volume", it.get("ai_search_volume", it.get("search_volume", 0)))
+        try:
+            vol_int = int(vol or 0)
+        except (TypeError, ValueError):
+            vol_int = 0
+        history = it.get("monthly") or it.get("monthly_searches") or it.get("months") or it.get("history") or []
+        if kw:
+            rows.append({
+                "keyword": kw,
+                "monthly_volume": vol_int,
+                "months_count": len(history) if isinstance(history, list) else 0,
+                "raw": it,
+            })
+    rows.sort(key=lambda r: r["monthly_volume"], reverse=True)
+    return rows
+
+
+def run_prompt_volume(
+    keywords: list[str],
+    *,
+    budget: float = DEFAULT_BUDGET,
+    api_key: str | None = None,
+    poll_timeout_sec: int = 60,
+    http_fn=_http_json,
+) -> dict[str, Any]:
+    """Query US monthly AI assistant prompt volume via POST /v1/ai_search/keywords/volume/get."""
+    key = (api_key if api_key is not None else os.environ.get("DATAXAPI_API_KEY", "")).strip()
+    if not key:
+        return {"ok": False, "error": "未检测到 DATAXAPI_API_KEY 环境变量"}
+
+    clean_kws: list[str] = []
+    seen: set[str] = set()
+    for raw in keywords:
+        w = str(raw or "").strip()
+        if w and w not in seen:
+            seen.add(w)
+            clean_kws.append(w)
+    if not clean_kws:
+        return {"ok": False, "error": "keywords 列表为空"}
+
+    limit = clamp_budget(budget)
+    est_price = round(0.018 + 0.00018 * len(clean_kws), 5)
+    if est_price > limit + 1e-9:
+        return {"ok": False, "error": f"预估费用 ${est_price:.4f} 超过预算上限 ${limit:.3f}"}
+
+    max_price = round(est_price + 0.005, 4)
+    idem = "vol-" + hashlib.sha1((",".join(clean_kws) + ":" + datetime.date.today().isoformat()).encode("utf-8")).hexdigest()[:20]
+    headers = {
+        "Authorization": f"Bearer {key}",
+        "X-Max-Price": str(max_price),
+        "Idempotency-Key": idem,
+        "User-Agent": UA,
+    }
+    t0 = time.perf_counter()
+    try:
+        _, resp = http_fn(
+            DX_BASE + "/v1/ai_search/keywords/volume/get",
+            method="POST",
+            body={"keywords": clean_kws},
+            headers=headers,
+            timeout=45,
+        )
+    except urllib.error.HTTPError as e:
+        err_body = ""
+        try:
+            err_body = e.read().decode("utf-8", errors="replace")[:200]
+        except Exception:
+            pass
+        return {"ok": False, "error": f"HTTP {e.code} {err_body}".strip(), "charged_usd": 0.0}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200], "charged_usd": 0.0}
+
+    # Handle async 202 job OR sync 200 direct response
+    payload: Any = resp
+    charged = 0.0
+    job_data = resp.get("data") if isinstance(resp, dict) else None
+    if isinstance(job_data, dict) and job_data.get("job_id"):
+        job_id = str(job_data["job_id"])
+        if job_data.get("status") not in ("completed", "partial", "failed"):
+            deadline = time.time() + max(15, poll_timeout_sec)
+            poll_headers = {"Authorization": f"Bearer {key}", "User-Agent": UA}
+            while time.time() < deadline:
+                retry_s = int(job_data.get("retry_after_seconds") or 3)
+                time.sleep(max(2, min(8, retry_s)))
+                try:
+                    _, poll_resp = http_fn(f"{DX_BASE}/v1/jobs/{job_id}", method="GET", headers=poll_headers, timeout=25)
+                    job_data = poll_resp.get("data") if isinstance(poll_resp, dict) else job_data
+                except Exception:
+                    continue
+                if (job_data or {}).get("status") in ("completed", "partial", "failed"):
+                    break
+        try:
+            charged = float((job_data or {}).get("charged") or 0.0)
+        except (TypeError, ValueError):
+            charged = 0.0
+        items = (job_data or {}).get("items") or []
+        if isinstance(items, list) and items and isinstance(items[0], dict):
+            it0 = items[0]
+            res_ref = it0.get("result") or ((it0.get("file") or {}).get("url") if isinstance(it0.get("file"), dict) else "")
+            if isinstance(res_ref, str) and res_ref.startswith(("http://", "https://", "/")):
+                full_url = res_ref if res_ref.startswith("http") else (DX_BASE + res_ref)
+                dl_hdr = {"Authorization": f"Bearer {key}", "User-Agent": UA} if full_url.startswith(DX_BASE) else {"User-Agent": UA}
+                _, payload = http_fn(full_url, method="GET", headers=dl_hdr, timeout=30)
+            elif it0.get("result"):
+                payload = it0["result"]
+            else:
+                payload = it0
+    elif isinstance(resp, dict):
+        meta = resp.get("meta") if isinstance(resp.get("meta"), dict) else {}
+        try:
+            charged = float(meta.get("charged") or resp.get("charged") or est_price)
+        except (TypeError, ValueError):
+            charged = est_price
+
+    rows = _extract_volume_rows(payload)
+    return {
+        "ok": True,
+        "ran_at": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec="seconds"),
+        "keyword_count": len(clean_kws),
+        "est_usd": round(est_price, 5),
+        "charged_usd": round(charged, 6),
+        "elapsed_sec": round(time.perf_counter() - t0, 1),
+        "rows": rows,
+        "raw_preview": "" if rows else json.dumps(payload, ensure_ascii=False)[:600],
+    }
+
+
+def render_volume_markdown(vol: dict[str, Any]) -> str:
+    if not vol.get("ok"):
+        return f"AI 提问量查询失败：{vol.get('error', '未知错误')}"
+    lines = [
+        f"# AI 搜索月度提问量实测（{vol.get('ran_at', '')[:10]}）",
+        "",
+        f"- **查询词数**：{vol.get('keyword_count', 0)} 个 ｜ **实扣**：**${vol.get('charged_usd', 0):.5f}**（耗时 {vol.get('elapsed_sec', 0)}s）",
+        "",
+        "| 排名 | 关键词 | 月度 AI 提问量估算（US） | 历史月数 |",
+        "| :---: | :--- | :---: | :---: |",
+    ]
+    for i, r in enumerate(vol.get("rows") or [], 1):
+        lines.append(f"| {i} | `{r['keyword']}` | **{r['monthly_volume']:,}** | {r.get('months_count', 0)} |")
+    if not vol.get("rows") and vol.get("raw_preview"):
+        lines.append(f"\n> 原始返回预览：`{vol['raw_preview']}`")
+    return "\n".join(lines) + "\n"
 
 
 def run_geo_audit(
@@ -474,15 +768,39 @@ def main() -> int:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
-    ap = argparse.ArgumentParser(description="多引擎 AI 搜索 GEO 可见度实测体检脚本（DataXAPI 异步 202）")
+    ap = argparse.ArgumentParser(description="多引擎 AI 搜索 GEO 可见度与提问量实测脚本（DataXAPI v2.0）")
     ap.add_argument("--preset", choices=("all", "overseas_saas", "rag"), default="all", help="预设测试套件")
     ap.add_argument("--include-branded", action="store_true", help="同时测试含品牌词的收录直查")
     ap.add_argument("--prompt", default="", help="自定义测试问题（覆盖 preset）")
-    ap.add_argument("--engines", default="chatgpt,gemini,perplexity,deepseek,doubao", help="自定义模式引擎列表")
+    ap.add_argument("--engines", default="chatgpt,gemini,perplexity,deepseek,doubao", help="自定义模式引擎列表（支持 15 引擎）")
+    ap.add_argument("--list-engines", action="store_true", help="列出全部支持引擎与单价")
+    ap.add_argument("--volume", default="", help="逗号分隔的英文关键词列表，查询月度 AI 提问量")
+    ap.add_argument("--volume-preset", choices=("", "all", "rag", "overseas_saas"), default="", help="使用内置 AI 提问量关键词组")
     ap.add_argument("--budget", type=float, default=DEFAULT_BUDGET, help=f"预算上限 USD（默认 {DEFAULT_BUDGET}，硬封顶 {HARD_BUDGET_CEILING}）")
     ap.add_argument("--format", choices=("md", "json"), default="md", help="输出格式")
     ap.add_argument("--out", default="", help="可选：写入报告文件")
     args = ap.parse_args()
+
+    if args.list_engines:
+        for k, v in ENGINE_SPECS.items():
+            print(f"{k:20s} | {v.get('region',''):6s} | ${v['est_price']:.5f} | {v['label']} ({v['path']})")
+        return 0
+
+    if args.volume.strip() or args.volume_preset:
+        kws = [x.strip() for x in args.volume.split(",") if x.strip()] if args.volume.strip() else (
+            VOLUME_PRESETS["rag"] + VOLUME_PRESETS["overseas_saas"] if args.volume_preset == "all" else VOLUME_PRESETS[args.volume_preset]
+        )
+        vol = run_prompt_volume(kws, budget=args.budget)
+        out_txt = json.dumps(vol, ensure_ascii=False, indent=2) if args.format == "json" else render_volume_markdown(vol)
+        if args.out:
+            try:
+                p = Path(args.out)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(out_txt, encoding="utf-8", newline="\n")
+            except OSError as e:
+                print(f"[WARN] 写入报告文件失败: {e}", file=sys.stderr)
+        print(out_txt)
+        return 0 if vol.get("ok") else 1
 
     audit = run_geo_audit(
         preset=args.preset,
